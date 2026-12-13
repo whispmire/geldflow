@@ -1,0 +1,5 @@
+"Datum","Uhrzeit","Zeitzone","Name","Typ","Status","Währung","Brutto","Gebühr","Netto","Absender E-Mail-Adresse","Empfänger E-Mail-Adresse","Transaktionscode","Zugehöriger Transaktionscode","Artikelbezeichnung"
+"04.03.2026","10:00:00","CET","Mustershop","Handyzahlung","Abgeschlossen","EUR","-49,99","0,00","-49,99","","shop@example.com","1AA11111AA1111111","",""
+"04.03.2026","10:00:00","CET","","Bankgutschrift auf PayPal-Konto","Abgeschlossen","EUR","49,99","0,00","49,99","","","2BB22222BB2222222","1AA11111AA1111111",""
+"10.03.2026","12:00:00","CET","Streamingdienst","Abbuchung","Abgeschlossen","EUR","-9,99","0,00","-9,99","","pay@example.com","3CC33333CC3333333","",""
+"12.03.2026","09:00:00","CET","Mustershop","Rückzahlung","Abgeschlossen","EUR","20,00","0,00","20,00","","","4DD44444DD4444444","1AA11111AA1111111",""

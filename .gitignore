@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+out/
+_v31/
+*.zip
+*.xlsx
+*.csv
+*.pdf
+*.PDF
+!test/fixtures/**
+.env
+*.log
