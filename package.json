@@ -12,7 +12,7 @@
     "start": "npm run build && electron .",
     "icons": "electron scripts/make-icons.cjs",
     "dist": "npm run build && electron-builder --win --publish never",
-    "release": "npm run build && electron-builder --win --publish always"
+    "release": "npm run dist && node scripts/release.mjs"
   },
   "keywords": [],
   "type": "commonjs",
@@ -103,8 +103,7 @@
       {
         "provider": "github",
         "owner": "whispmire",
-        "repo": "geldflow",
-        "releaseType": "release"
+        "repo": "geldflow"
       }
     ]
   }
