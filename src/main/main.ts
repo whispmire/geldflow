@@ -8,6 +8,8 @@ import log from 'electron-log/main';
 import { autoUpdater } from 'electron-updater';
 import type { Db, ImportCandidate, ImportPreview, Txn } from '../shared/types';
 import { emptyDb } from '../shared/defaults';
+import * as hh from '../shared/household';
+import { applyPack, parsePack, type HouseholdPack } from '../shared/household';
 import * as ops from '../shared/ops';
 import { classify, inputOf } from '../shared/rules';
 import { buildPreview } from '../shared/matching';
@@ -81,10 +83,11 @@ async function initData() {
   if (db) return;
   // First run: migrate the previous version automatically.
   const src = bestSource();
+  const pack = readHouseholdPack();
   if (src) {
     try {
-      const r = await migrateWorkbook(src);
-      store.db = r.db;
+      const r = await migrateWorkbook(src, pack);
+      store.db = upgrade(r.db, HOME);
       store.schedule(0);
       store.flush();
       store.backup('before-migration');
@@ -99,8 +102,20 @@ async function initData() {
     }
   }
   store.db = upgrade(emptyDb(HOME), HOME);
+  if (pack) { applyPack(store.db, pack); store.db.history = []; }
   store.schedule(0);
   store.flush();
+}
+
+/** Optional household file (people + own rules) next to the backups, e.g. from another PC. */
+function householdFile() { return path.join(HOME, 'GeldFlow', 'household.json'); }
+function readHouseholdPack(): HouseholdPack | null {
+  try {
+    if (!fs.existsSync(householdFile())) return null;
+    const p = parsePack(fs.readFileSync(householdFile(), 'utf8'));
+    log.info('household pack', p.people.length, 'people', p.rules.length, 'rules');
+    return p;
+  } catch (e) { log.warn('household pack ignored', e); return null; }
 }
 
 // ------------------------------------------------------------------ window
@@ -131,6 +146,39 @@ async function selfShots(dir: string) {
   win?.webContents.setBackgroundThrottling(false);
   win?.show(); win?.focus();
   await wait(2500);
+  const shot = async (name: string) => {
+    win?.webContents.invalidate(); await wait(150);
+    fs.writeFileSync(path.join(dir, name + '.png'), (await win!.webContents.capturePage()).toPNG());
+  };
+  // first-run wizard: walk through it like a user would
+  if (store.db.setup && !store.db.setup.done) {
+    const js = (code: string) => win!.webContents.executeJavaScript(code);
+    const click = (text: string) => js(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(text)}) && !x.disabled); if (b) b.click(); return !!b; })()`);
+    const type = (i: number, v: string) => js(`(() => { const el = document.querySelectorAll('.onb input.input')[${i}]; if (!el) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    const steps: string[] = [];
+    await shot('onb-1-welcome');
+    steps.push('start:' + await click('Начать')); await wait(500);
+    await type(0, 'Anna'); await type(1, 'Ben'); await wait(300);
+    await shot('onb-2-people');
+    steps.push('people:' + await click('Дальше')); await wait(500);
+    await shot('onb-3-banks');
+    steps.push('banks:' + await click('Дальше')); await wait(900);
+    if (process.env.GF_IMPORT) { const r = await importFiles(process.env.GF_IMPORT.split(';'), 'setup'); broadcast(); steps.push('import:' + r.map((x: any) => x.status + '/' + (x.summary?.add ?? x.error)).join(',')); }
+    await wait(600);
+    await shot('onb-4-statements');
+    steps.push('stmt:' + (await click('Дальше') || await click('Пропустить'))); await wait(900);
+    await shot('onb-5-cards-or-balance');
+    if (await js(`!!document.querySelector('.onb h2') && document.querySelector('.onb h2').textContent.includes('карта')`)) {
+      await click('Anna'); await wait(500); await shot('onb-5b-card-assigned');
+      steps.push('cards:' + await click('Дальше')); await wait(600);
+    }
+    await type(0, '1.234,56'); await wait(200);
+    await shot('onb-6-balance');
+    steps.push('balance:' + await click('Дальше')); await wait(600);
+    await shot('onb-7-done');
+    steps.push('finish:' + await click('Открыть GeldFlow')); await wait(1500);
+    log.info('self-wizard', steps.join(' '), JSON.stringify({ people: store.db.people.map((p) => p.name), txns: store.db.txns.length, setup: store.db.setup, opening: store.db.opening }));
+  }
   const pages = ['month', 'overview', 'transactions', 'import', 'subscriptions', 'obligations', 'analytics', 'plans', 'rules', 'history', 'settings'];
   for (const theme of ['light', 'dark'] as const) {
     ops.updateSettings(store.db, { theme }); broadcast();
@@ -143,7 +191,7 @@ async function selfShots(dir: string) {
       fs.writeFileSync(path.join(dir, `${theme}-${p}.png`), img.toPNG());
     }
   }
-  if (process.env.GF_IMPORT) {
+  if (process.env.GF_IMPORT && !store.db.imports.length) {
     const res = await importFiles(process.env.GF_IMPORT.split(';'), 'pick');
     log.info('self-import', JSON.stringify(res.map((r: any) => ({ file: path.basename(r.file || ''), status: r.status, summary: r.summary, error: r.error }))));
   }
@@ -289,7 +337,7 @@ function moveProcessed(file: string) {
 }
 
 /** Import files: auto-apply (with undo) or return previews for confirmation. */
-async function importFiles(files: string[], source: 'drop' | 'inbox' | 'pick') {
+async function importFiles(files: string[], source: 'drop' | 'inbox' | 'pick' | 'setup') {
   const results: any[] = [];
   for (const f of files) {
     try {
@@ -300,8 +348,8 @@ async function importFiles(files: string[], source: 'drop' | 'inbox' | 'pick') {
         moveProcessed(f);
         continue;
       }
-      if (store.db.settings.autoApply || source === 'inbox') {
-        if (!store.db.settings.autoApply) {
+      if (store.db.settings.autoApply || source === 'inbox' || source === 'setup') {
+        if (!store.db.settings.autoApply && source === 'inbox') {
           results.push({ file: path.basename(f), status: 'preview', preview: p, summary: s });
           notify('Новая выписка', `${path.basename(f)}: ${s.add} новых операций ждут подтверждения`, 'info', undefined, 'import');
           continue;
@@ -326,7 +374,7 @@ async function importFiles(files: string[], source: 'drop' | 'inbox' | 'pick') {
 
 async function pickAndImport() {
   const r = await dialog.showOpenDialog(win!, {
-    title: 'Выписки PayPal / Sparkasse',
+    title: 'Выписки банка или PayPal',
     properties: ['openFile', 'multiSelections'],
     filters: [{ name: 'Выписки', extensions: ['csv', 'pdf', 'CSV', 'PDF', 'txt'] }],
   });
@@ -418,9 +466,11 @@ function runChecks() {
     // big expenses in the last 3 days
     const big = db.settings.bigExpense || 0;
     if (big > 0) for (const t of db.txns) if (!t.excluded && t.amount <= -big && t.date >= addDays(today, -3)) notify(`Крупная трата: ${t.payee}`, `${money(t.amount)} · ${dateDe(t.date)}`, 'info', `big:${t.id}`, 'transactions');
+    // a card nobody has claimed yet (two or more people)
+    for (const c of hh.unassignedCards(db)) notify(`Чья карта …${c.card}?`, `В выписке ${c.count} оплат этой картой (${c.samples.join(', ')}). Укажите владельца в «Настройки → Семья», чтобы расходы делились правильно.`, 'info', `card:${c.account}:${c.card}`, 'settings');
     // statements reminder: no import for 14 days
     const lastImport = db.imports.map((i) => i.at).sort().pop();
-    if (lastImport && diffDays(lastImport.slice(0, 10), today) >= 14) notify('Пора загрузить выписки', 'Последний импорт был больше двух недель назад. Скачайте выписки PayPal и Sparkasse — ссылки на странице «Импорт».', 'info', `stmt:${today.slice(0, 7)}:${+today.slice(8) > 15 ? 2 : 1}`, 'import');
+    if (lastImport && diffDays(lastImport.slice(0, 10), today) >= 14) notify('Пора загрузить выписки', 'Последний импорт был больше двух недель назад. Скачайте свежие выписки банка и PayPal — ссылки на странице «Импорт».', 'info', `stmt:${today.slice(0, 7)}:${+today.slice(8) > 15 ? 2 : 1}`, 'import');
   } catch (e) { log.error('checks failed', e); }
   store.schedule();
   broadcast();
@@ -503,6 +553,13 @@ const OPS: Record<string, OpFn> = {
     for (const id of ids) { const t = ch.get<Txn>('txns', id); if (t?.review) ch.put('txns', { ...t, review: undefined, updatedAt: nowIso() }); }
     return ch.commit('review', `проверено: ${ids.length}`);
   },
+  setupHousehold: (db, input) => hh.setupHousehold(db, input),
+  finishSetup: (db) => { hh.finishSetup(db); },
+  addPerson: (db, name: string, color?: string) => { hh.addPerson(db, name, color); },
+  removePerson: (db, id: string) => hh.removePerson(db, id),
+  assignCard: (db, card: string, owner: string, account?: string) => hh.assignCard(db, card, owner, account),
+  learnHistory: (db) => hh.learnFromHistory(db),
+  setBalanceNow: (db, amount: number) => { hh.setBalanceNow(db, amount); },
   updateSettings: (db, patch) => {
     delete patch.pin;
     ops.updateSettings(db, patch);
@@ -535,6 +592,34 @@ function registerIpc() {
   });
   handle('import:files', (files: string[]) => importFiles(files.filter((f) => typeof f === 'string' && fs.existsSync(f)), 'drop'));
   handle('import:pick', () => pickAndImport());
+  handle('setup:import', async (files?: string[]) => {
+    let list = (files || []).filter((f) => typeof f === 'string' && fs.existsSync(f));
+    if (!files) {
+      const r = await dialog.showOpenDialog(win!, { title: 'Выписки банка или PayPal', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Выписки', extensions: ['csv', 'pdf', 'CSV', 'PDF', 'txt'] }] });
+      if (r.canceled) return [];
+      list = r.filePaths;
+    }
+    const res = await importFiles(list, 'setup');
+    broadcast();
+    return res.map((x) => ({ file: x.file, status: x.status, error: x.error, summary: x.summary, kind: x.preview?.kind }));
+  });
+  handle('cards:list', () => hh.cardsOf(store.db));
+  handle('pack:export', async () => {
+    const r = await dialog.showSaveDialog(win!, { title: 'Сохранить настройки семьи', defaultPath: path.join(app.getPath('documents'), 'GeldFlow household.json'), filters: [{ name: 'GeldFlow', extensions: ['json'] }] });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, JSON.stringify(hh.exportPack(store.db), null, 2));
+    shell.showItemInFolder(r.filePath);
+    return r.filePath;
+  });
+  handle('pack:import', async () => {
+    const r = await dialog.showOpenDialog(win!, { title: 'Загрузить настройки семьи', properties: ['openFile'], filters: [{ name: 'GeldFlow', extensions: ['json'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const pack = parsePack(fs.readFileSync(r.filePaths[0], 'utf8'));
+    store.backup('before-household');
+    const res = applyPack(store.db, pack);
+    save();
+    return { summary: res.entry?.summary, people: res.people, rules: res.rules };
+  });
   handle('import:commit', (id: string, decisions: Record<string, Partial<ImportCandidate>>) => {
     const p = previews.get(id);
     if (!p) throw new Error('Предпросмотр устарел, загрузите файл ещё раз');
@@ -600,7 +685,7 @@ function registerIpc() {
   handle('legacy:migrate', async (file: string) => {
     const src = findLegacySources().find((s) => s.file === file);
     if (!src) throw new Error('Источник не найден');
-    const r = await migrateWorkbook(src);
+    const r = await migrateWorkbook(src, hh.exportPack(store.db)); // keep this household's people and rules
     store.backup('before-migration');
     // keep settings and user-made rules
     r.db.settings = { ...store.db.settings };

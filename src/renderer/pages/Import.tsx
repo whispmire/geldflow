@@ -1,13 +1,13 @@
 // Statement import: drag & drop, inbox folder, portal links, previews.
 import { useState } from 'react';
 import type { Db, ImportCandidate, ImportPreview } from '../../shared/types';
-import { PORTALS } from '../../shared/defaults';
+import { BANKS, PAYPAL_LINKS, bankInfo } from '../../shared/defaults';
 import { dateDe, money } from '../../shared/util';
 import { Icon } from '../components/Icon';
 import { CategorySelect, Empty, OwnerSelect, PageHead, Switch, catOf } from '../components/ui';
 import { gf, op, run, useApp } from '../state';
 
-const KIND: Record<string, string> = { 'paypal-csv': 'PayPal CSV', 'paypal-pdf': 'PayPal PDF', 'sparkasse-csv': 'Sparkasse CSV', 'sparkasse-pdf': 'Sparkasse PDF', 'generic-csv': 'CSV', unknown: '?' };
+const KIND: Record<string, string> = { 'paypal-csv': 'PayPal CSV', 'paypal-pdf': 'PayPal PDF', 'sparkasse-csv': 'Sparkasse CSV', 'sparkasse-pdf': 'Sparkasse PDF', 'bank-csv': 'Банк CSV', 'bank-pdf': 'Банк PDF', 'generic-csv': 'CSV', unknown: '?' };
 
 export function ImportPage({ db }: { db: Db }) {
   const [over, setOver] = useState(false);
@@ -23,7 +23,7 @@ export function ImportPage({ db }: { db: Db }) {
 
   return (
     <div className="page">
-      <PageHead title="Импорт выписок" sub="PayPal и Sparkasse Schwäbisch Hall-Crailsheim · CSV и PDF · дубликаты и переводы между счетами распознаются автоматически" />
+      <PageHead title="Импорт выписок" sub="Любой банк и PayPal · CSV и PDF · дубликаты и переводы между счетами распознаются автоматически" />
       <div className="cards" style={{ gridTemplateColumns: 'minmax(0,1.4fr) minmax(300px,1fr)' }}>
         <div className="cards">
           <label className={'drop' + (over ? ' over' : '')}
@@ -32,7 +32,7 @@ export function ImportPage({ db }: { db: Db }) {
             <input type="file" multiple accept=".csv,.pdf,.CSV,.PDF" style={{ display: 'none' }} onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
             <Icon name="upload" />
             <b>Перетащите выписки сюда</b>
-            <div className="muted">или нажмите, чтобы выбрать файлы. Можно сразу несколько — PayPal и Sparkasse вместе.</div>
+            <div className="muted">или нажмите, чтобы выбрать файлы. Можно сразу несколько — банк и PayPal вместе.</div>
           </label>
           <div className="card">
             <h3><Icon name="folder" size={16} />Папка выписок<span className="aside">{s.watchInbox ? 'отслеживается' : 'выключено'}</span></h3>
@@ -51,10 +51,15 @@ export function ImportPage({ db }: { db: Db }) {
         <div className="card">
           <h3><Icon name="download" size={16} />Где скачать выписки</h3>
           <div className="list">
-            <Portal title="PayPal — история операций (CSV)" sub="Отчёты → Aktivitäten herunterladen → CSV, «Alle Transaktionen»" url={PORTALS.paypalReport} color="#1d6fe0" />
-            <Portal title="PayPal — выписки (PDF)" sub="Monatliche Kontoauszüge" url={PORTALS.paypalStatements} color="#1d6fe0" />
-            <Portal title="Sparkasse — Postfach (PDF выписки)" sub="Kontoauszüge im elektronischen Postfach" url={PORTALS.sparkassePostbox} color="#e5202e" />
-            <Portal title="Sparkasse — Umsätze (CSV)" sub="Finanzübersicht → Konto → Umsätze → Export CSV-CAMT" url={PORTALS.sparkasseAccounts} color="#e5202e" />
+            {db.accounts.filter((a) => a.kind !== 'cash' && a.id !== 'excel').map((a) => {
+              const b = bankInfo(a.id);
+              if (a.id === 'paypal') return [
+                <Portal key="pp1" title="PayPal — история операций (CSV)" sub="Berichte → Aktivitäten herunterladen → CSV, «Alle Transaktionen»" url={a.url || PAYPAL_LINKS.report} color={a.color} />,
+                <Portal key="pp2" title="PayPal — выписки (PDF)" sub="Monatliche Kontoauszüge" url={PAYPAL_LINKS.statements} color={a.color} />,
+              ];
+              return <Portal key={a.id} title={`${a.name} — выписка`} sub={b?.export || 'Экспорт операций в CSV из онлайн-банкинга'} url={a.url || b?.url} color={a.color} />;
+            })}
+            {!db.accounts.some((a) => a.kind === 'bank' || a.kind === 'paypal') && BANKS.slice(0, 2).map((b) => <Portal key={b.id} title={b.name} sub={b.export} url={b.url} color={b.color} />)}
           </div>
           <div className="tip info" style={{ marginTop: 10 }}>
             <div className="ic"><Icon name="info" /></div>
@@ -67,7 +72,7 @@ export function ImportPage({ db }: { db: Db }) {
 
       <div className="card" style={{ marginTop: 14 }}>
         <h3><Icon name="history" size={16} />Загруженные файлы<span className="aside">{db.imports.length}</span></h3>
-        {db.imports.length === 0 && <Empty icon="file" title="Пока ничего не загружено">Данные из GeldFlow 3 уже перенесены — дальше достаточно добавлять новые выписки.</Empty>}
+        {db.imports.length === 0 && <Empty icon="file" title="Пока ничего не загружено">Перетащите сюда CSV или PDF выписку из онлайн-банкинга — GeldFlow сам разберёт операции.</Empty>}
         <div className="list">
           {[...db.imports].reverse().slice(0, 40).map((f) => (
             <div className="li" key={f.id}>
@@ -82,12 +87,12 @@ export function ImportPage({ db }: { db: Db }) {
   );
 }
 
-function Portal({ title, sub, url, color }: { title: string; sub: string; url: string; color: string }) {
+function Portal({ title, sub, url, color }: { title: string; sub: string; url?: string; color: string }) {
   return (
-    <div className="li click" onClick={() => gf().openUrl(url)}>
+    <div className={'li' + (url ? ' click' : '')} onClick={() => url && gf().openUrl(url)}>
       <span className="cat-ico" style={{ background: color + '1a', color }}><Icon name="external" /></span>
       <div className="grow"><div className="t">{title}</div><div className="s">{sub}</div></div>
-      <Icon name="right" size={16} className="muted" />
+      {url && <Icon name="right" size={16} className="muted" />}
     </div>
   );
 }

@@ -134,6 +134,8 @@ export function classify(db: Db, x: MatchInput): Classification {
       category = 'personal'; catConf = 0.35; review = 'Проверьте категорию';
     }
   }
+  // a one-person household: everything not marked otherwise is theirs
+  if (!owner && db.people.length === 1) { owner = db.people[0].id; ownConf = 0.95; }
   if (!owner) { owner = UNKNOWN; ownConf = 0.3; }
   if (owner === UNKNOWN && !review && x.amount < 0) review = 'Чей расход?';
   const confidence = Math.min(catConf, x.amount < 0 ? ownConf : 1);

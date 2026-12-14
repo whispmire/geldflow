@@ -1,0 +1,5 @@
+Umsätze Girokonto;Zeitraum: 01.03.2026 - 31.03.2026;;;;;;;;;;;;;;;;
+Letzter Kontostand;;;;1.000,00;EUR;;;;;;;;;;;;
+Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN;BIC;Kundenreferenz;Mandatsreferenz ;Gläubiger ID;Fremde Gebühren;Betrag;Abweichender Empfänger;Anzahl der Aufträge;Anzahl der Schecks;Soll;Haben;Währung
+04.03.2026;04.03.2026;SEPA-Lastschrift;Fitnessstudio Muster;Mitgliedsbeitrag;DE00000000000000000006;XXXXDEXX;;M-2;DE00ZZZ1;;;;;;-29,90;;EUR
+09.03.2026;09.03.2026;SEPA-Gutschrift;Beispiel GmbH;Lohn März;DE00000000000000000007;XXXXDEXX;;;;;;;;;;1.800,00;EUR

@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import type { Db } from '../shared/types';
-import { defaultSettings, systemRules, DEFAULT_ACCOUNTS } from '../shared/defaults';
+import { accountFor, defaultSettings, systemRules, DEFAULT_ACCOUNTS } from '../shared/defaults';
 
 export class Store {
   db!: Db;
@@ -75,7 +75,7 @@ export class Store {
     return d;
   }
 
-  backup(reason: 'auto' | 'daily' | 'manual' | 'before-restore' | 'before-update' | 'before-migration' = 'auto'): string | null {
+  backup(reason: 'auto' | 'daily' | 'manual' | 'before-household' | 'before-restore' | 'before-update' | 'before-migration' = 'auto'): string | null {
     if (!this.db) return null;
     try {
       const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
@@ -186,10 +186,24 @@ export function upgrade(db: Db, home: string): Db {
   for (const k of ['rules', 'subscriptions', 'obligations', 'budgets', 'goals', 'imports', 'notices', 'history', 'people', 'categories', 'accounts', 'txns'] as const) {
     if (!Array.isArray((db as any)[k])) (db as any)[k] = [];
   }
-  // refresh system rules (keep user's enabled/disabled choice)
+  // refresh system rules (keep user's enabled/disabled choice). Rules that decided
+  // *who* paid (cards, accounts, owners) were household-specific in 4.0 — they
+  // become the household's own rules instead of disappearing.
   const fresh = systemRules(new Date().toISOString());
+  const freshIds = new Set(fresh.map((r) => r.id));
   const state = new Map(db.rules.filter((r) => r.origin === 'system').map((r) => [r.id, r.enabled]));
-  db.rules = [...db.rules.filter((r) => r.origin !== 'system'), ...fresh.map((r) => ({ ...r, enabled: state.has(r.id) ? state.get(r.id)! : true }))];
+  const adopted = db.rules
+    .filter((r) => r.origin === 'system' && !freshIds.has(r.id) && (r.setOwner || r.card || r.account))
+    .map((r) => ({ ...r, id: r.id.replace(/^sys-/, 'hh-'), origin: 'user' as const }));
+  db.rules = [
+    ...db.rules.filter((r) => r.origin !== 'system' && !adopted.some((a) => a.id === r.id)),
+    ...adopted,
+    ...fresh.map((r) => ({ ...r, enabled: state.has(r.id) ? state.get(r.id)! : true })),
+  ];
+  // files from 4.0 had people from the start: they are set up
+  if (!db.setup) db.setup = { done: db.people.length > 0 || db.txns.length > 0, mode: db.migration ? 'migration' : undefined };
   for (const a of DEFAULT_ACCOUNTS) if (!db.accounts.some((x) => x.id === a.id)) db.accounts.push(structuredClone(a));
+  // every account used by an operation must exist (e.g. a bank first seen in a statement)
+  for (const id of new Set(db.txns.map((t) => t.account))) if (id && !db.accounts.some((x) => x.id === id)) db.accounts.push(accountFor(id));
   return db;
 }

@@ -1,0 +1,11 @@
+Umsatzanzeige;Datei erstellt am: 31.03.2026 10:00
+;Letztes Update: aktuell
+
+IBAN;DE00 5001 0517 0000 0000 00
+Kontoname;Girokonto
+Bank;ING
+
+Buchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung
+03.03.2026;03.03.2026;Beispielbäckerei;Lastschrift;Brötchen;976,55;EUR;-3,45;EUR
+04.03.2026;04.03.2026;Hausverwaltung Muster;Dauerauftrag;Miete März;176,55;EUR;-800,00;EUR
+10.03.2026;10.03.2026;Familienkasse;Gutschrift;Kindergeld KG123FK;431,55;EUR;255,00;EUR

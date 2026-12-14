@@ -38,6 +38,8 @@ export interface Account {
   kind: 'bank' | 'paypal' | 'cash' | 'other';
   color: string;
   onBudget: boolean;
+  /** Online banking / export page. */
+  url?: string;
 }
 
 export interface Split {
@@ -223,7 +225,7 @@ export interface ImportFile {
   to?: ISODate;
 }
 
-export type ImportKind = 'paypal-csv' | 'sparkasse-csv' | 'paypal-pdf' | 'sparkasse-pdf' | 'generic-csv' | 'unknown';
+export type ImportKind = 'paypal-csv' | 'sparkasse-csv' | 'paypal-pdf' | 'sparkasse-pdf' | 'bank-csv' | 'bank-pdf' | 'generic-csv' | 'unknown';
 
 export interface Notice {
   id: string;
@@ -255,6 +257,8 @@ export interface Db {
   imports: ImportFile[];
   notices: Notice[];
   history: HistoryEntry[];
+  /** First-run wizard state; absent in old files means done. */
+  setup?: { done: boolean; at?: string; mode?: 'wizard' | 'migration' | 'pack' };
   migration?: { from: string; at: string; file: string; txns: number; months: number; endBalance: Cents; warnings: string[] };
 }
 

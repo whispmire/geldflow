@@ -11,7 +11,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gf4-test-'));
 
 function sample() {
   const db = emptyDb('');
-  db.txns.push(newTxn({ date: '2026-03-02', amount: -1234, payee: 'Testmarkt', memo: '', category: 'food', owner: 'danylo', account: 'cash', source: 'manual' } as any));
+  db.txns.push(newTxn({ date: '2026-03-02', amount: -1234, payee: 'Testmarkt', memo: '', category: 'food', owner: 'anna', account: 'cash', source: 'manual' } as any));
   return db;
 }
 

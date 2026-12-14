@@ -17,6 +17,7 @@ import { Plans } from './pages/Plans';
 import { Rules } from './pages/Rules';
 import { History } from './pages/History';
 import { Settings } from './pages/Settings';
+import { Onboarding } from './pages/Onboarding';
 import { gf, op, run, unread, useApp, type Page } from './state';
 
 const NAV: [Page, string, string][] = [
@@ -127,6 +128,8 @@ export function App() {
   }, []);
 
   if (!db) return <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}><div className="row"><Logo /><b>GeldFlow</b><Icon name="refresh" className="spin muted" size={16} /></div></div>;
+
+  if (db.setup && !db.setup.done) return <><Onboarding db={db} /><Toasts /><AskHost /><PromptHost /></>;
 
   const review = db.txns.filter((t) => t.review && !t.excluded).length;
   const notes = unread(db.notices);

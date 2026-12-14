@@ -1,0 +1,8 @@
+"Girokonto";"DE00120300000000000000"
+""
+"Kontostand vom 31.03.2026:";"1.000,00 €"
+""
+"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"
+"02.03.26";"02.03.26";"Gebucht";"Muster Anna";"TESTMARKT BERLIN";"Kartenzahlung Karte ****4321";"Ausgang";"DE00000000000000000001";"-23,45";"";"";""
+"05.03.26";"05.03.26";"Gebucht";"Beispiel GmbH";"Muster Anna";"Gehalt März";"Eingang";"DE00000000000000000002";"2.100,00";"";"";""
+"07.03.26";"07.03.26";"Gebucht";"Muster Anna";"Stadtwerke Musterstadt";"Strom Abschlag";"Ausgang";"DE00000000000000000003";"-65,00";"DE98ZZZ09999999999";"M-1";""

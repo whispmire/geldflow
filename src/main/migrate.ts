@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import ExcelJS from 'exceljs';
-import type { Db, Obligation, Txn } from '../shared/types';
-import { UNKNOWN } from '../shared/types';
+import type { Db, Obligation, Person, Txn } from '../shared/types';
+import { HALF, SHARED, UNKNOWN } from '../shared/types';
+import { applyPack, initials, learnFromHistory, personId, type HouseholdPack } from '../shared/household';
+import { PERSON_COLORS } from '../shared/defaults';
 import { emptyDb, DEFAULT_CATEGORIES } from '../shared/defaults';
 import { classify, inputOf } from '../shared/rules';
 import { addDays, clean, dateDe, evalSimpleFormula, isValidISO, MONTHS_DE, monthOf, nowIso, pad, parseCents, prettyPayee, uid } from '../shared/util';
@@ -38,7 +40,7 @@ export function findLegacySources(): LegacySource[] {
   for (const dir of [path.join(home, 'Geldflow', 'Backups'), path.join(local, 'Geldflow', 'Versions'), path.join(local, 'Geldflow'), path.join(home, 'Documents', 'Geldflow'), path.join(home, 'Documents')]) {
     for (const f of listFiles(dir, /^(GF-\d{8}-\d{8}-\d{6}|Geldflow.*|Familienhaushalt.*|Haushalt.*)\.xlsx$/i)) add('xlsx', f, 'Книга Geldflow 2/3');
   }
-  for (const dir of [path.join(home, 'Downloads'), path.join(home, 'Documents'), path.join(home, 'Desktop'), 'D:\\Downloads', 'D:\\MEGA\\Documents']) {
+  for (const dir of [path.join(home, 'Downloads'), path.join(home, 'Documents'), path.join(home, 'Desktop')]) {
     for (const f of listFiles(dir, /^Geldflow\.html$/i, 2)) add('html', f, 'Geldflow 2.x (HTML со встроенной книгой)');
   }
   const seen = new Set<string>();
@@ -139,9 +141,10 @@ export function parseNote(note: string): NoteLine[] {
 
 export interface MigrationResult { db: Db; warnings: string[]; months: number; txns: number; endBalance: number }
 
-export async function migrateWorkbook(src: { kind: 'xlsx' | 'html'; file: string }): Promise<MigrationResult> {
+export async function migrateWorkbook(src: { kind: 'xlsx' | 'html'; file: string }, pack?: HouseholdPack | null): Promise<MigrationResult> {
   const wb = await loadWorkbook(src);
   const db = emptyDb(home);
+  if (pack) { applyPack(db, pack); db.history = []; }
   db.categories = structuredClone(DEFAULT_CATEGORIES);
   const warnings: string[] = [];
   const now = nowIso();
@@ -221,8 +224,22 @@ export async function migrateWorkbook(src: { kind: 'xlsx' | 'html'; file: string
   if (opening == null) warnings.push('Начальный остаток не найден — установлен 0 €');
 
   // --- Personen sheet: owners + external ids
-  const personMap: Record<string, string> = { Danylo: 'danylo', Nataliia: 'nataliia', Gemeinsam: 'shared', '50/50': 'half' };
+  // people come from the workbook itself (column "Person" of the Personen sheet)
   const personen = wb.getWorksheet('Personen');
+  const SPECIAL: Record<string, string> = { gemeinsam: SHARED, gemeinsame: SHARED, beide: SHARED, общие: SHARED, '50/50': HALF, halb: HALF, пополам: HALF };
+  const personMap: Record<string, string> = {};
+  const resolvePerson = (name: string): string | undefined => {
+    const n = name.trim();
+    if (!n || /^(unbekannt|unknown|—|-|\?)$/i.test(n)) return undefined;
+    if (SPECIAL[n.toLowerCase()]) return SPECIAL[n.toLowerCase()];
+    if (personMap[n]) return personMap[n];
+    let p: Person | undefined = db.people.find((x) => x.name.toLowerCase() === n.toLowerCase() || x.id === n.toLowerCase());
+    if (!p) {
+      p = { id: personId(n, db.people.map((x) => x.id)), name: n, short: initials(n, db.people.map((x) => x.short)), color: PERSON_COLORS[db.people.length % PERSON_COLORS.length] };
+      db.people.push(p);
+    }
+    return (personMap[n] = p.id);
+  };
   personen?.eachRow((row, r) => {
     if (r < 6) return;
     const date = dateOfCell(row.getCell(2).value);
@@ -236,7 +253,8 @@ export async function migrateWorkbook(src: { kind: 'xlsx' | 'html'; file: string
     if (!t) return;
     claimed.add(t);
     if (id.startsWith('T:')) t.extIds = [...(t.extIds || []), id.slice(2)];
-    if (personMap[person]) { t.owner = personMap[person]; t.locked = { ...t.locked, owner: true }; }
+    const who = resolvePerson(person);
+    if (who) { t.owner = who; t.locked = { ...t.locked, owner: true }; }
     if (id.startsWith('T:PP-')) t.account = 'paypal';
   });
 
@@ -260,7 +278,7 @@ export async function migrateWorkbook(src: { kind: 'xlsx' | 'html'; file: string
       if (txns.some((t) => t.extIds?.includes(id))) return;
       const t = mk({ date, amount, category: cat, payee: prettyPayee(name), memo: `PayPal · ${op} · ещё не списано с банка`, account: 'paypal', extIds: [id], excluded: true, excludeReason: 'paylater' });
       txns.push(t);
-      obligations.push({ id: uid('ob-'), kind: 'paylater', title: `${prettyPayee(name)} · PayPal «Später bezahlen»`, counterparty: 'PayPal', amount, settled: 0, created: date, due: addDays(date, 30), owner: 'danylo', linkedTxn: t.id, settlements: [], status: 'open', auto: true, note: 'Перенесено из Geldflow 3' });
+      obligations.push({ id: uid('ob-'), kind: 'paylater', title: `${prettyPayee(name)} · PayPal «Später bezahlen»`, counterparty: 'PayPal', amount, settled: 0, created: date, due: addDays(date, 30), owner: UNKNOWN, linkedTxn: t.id, settlements: [], status: 'open', auto: true, note: 'Перенесено из Geldflow 3' });
       return;
     }
     if (!ref || !bookedOn) return;
@@ -286,13 +304,15 @@ export async function migrateWorkbook(src: { kind: 'xlsx' | 'html'; file: string
     const orig = findRefundOrigin({ ...db, txns: db.txns.filter((x) => x.date <= t.date && x !== t) }, t, t.payee);
     if (orig) { t.refundOf = orig.id; if (!t.locked?.owner) t.owner = orig.owner; }
   }
-  // --- subscriptions + contract facts known from Geldflow 3.1
+  // --- paylater obligations belong to whoever made the purchase
+  for (const ob of db.obligations) { const t = db.txns.find((x) => x.id === ob.linkedTxn); if (t) ob.owner = t.owner; }
+  // --- subscriptions; facts the household recorded (end dates, notes) come from its pack
   db.subscriptions = detectSubscriptions(db).map((s) => ({ ...s, confirmed: true }));
-  const dt = db.subscriptions.find((s) => /deutschlandticket|db-?abo/i.test(s.name));
-  if (dt) { dt.end = '2027-01-31'; dt.note = 'Действует по январь 2027 включительно'; }
-  if (!db.subscriptions.some((s) => /jugendbw/i.test(s.name))) {
-    db.subscriptions.push({ id: uid('sub-'), name: 'D-Ticket JugendBW', match: '/jugendbw/', amount: 0, cycle: 'month', day: 1, owner: 'danylo', category: 'fixed', active: true, start: '2027-02', history: [], auto: false, confirmed: true, note: 'Цена ещё не указана — заменит Deutschlandticket с февраля 2027' });
-  }
+  if (pack?.subscriptions?.length) { applyPack(db, { ...pack, people: [], accounts: [], categories: [], rules: [] }); }
+  // --- learn "who usually pays here" from the owners recorded in the workbook
+  learnFromHistory(db, { minCount: 3, categories: false });
+  db.history = [];
+  db.setup = { done: db.people.length > 0, at: now, mode: 'migration' };
 
   const months = monthSheets.length;
   const end = db.opening.amount + db.txns.filter((t) => !t.excluded).reduce((a, t) => a + t.amount, 0);

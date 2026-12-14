@@ -10,7 +10,7 @@ export interface ParseResult {
 
 const PP_HEADS = ['datum', 'date', 'uhrzeit', 'time', 'name', 'typ', 'type', 'status', 'wahrung', 'currency', 'brutto', 'gross', 'netto', 'net', 'transaktionscode', 'transactionid', 'guthaben', 'balance'];
 const SK_HEADS = ['auftragskonto', 'buchungstag', 'valutadatum', 'buchungstext', 'verwendungszweck', 'beguenstigterzahlungspflichtiger', 'betrag', 'waehrung', 'info', 'kontonummeriban', 'glaeubigerid', 'mandatsreferenz'];
-const GENERIC_HEADS = [...new Set([...PP_HEADS, ...SK_HEADS, 'buchungsdatum', 'empfanger', 'auftraggeber', 'umsatz', 'amount', 'description', 'payee', 'sollhaben', 'soll', 'haben'])];
+const GENERIC_HEADS = [...new Set([...PP_HEADS, ...SK_HEADS, 'buchungsdatum', 'buchung', 'wertstellung', 'wertstellungsdatum', 'wert', 'empfanger', 'auftraggeber', 'auftraggeberempfanger', 'umsatz', 'umsatzineur', 'umsatzart', 'umsatztyp', 'vorgang', 'amount', 'amounteur', 'description', 'payee', 'sollhaben', 'soll', 'haben', 'namezahlungsbeteiligter', 'zahlungsempfangerin', 'zahlungspflichtiger', 'bookingdate', 'valuedate', 'partnername', 'paymentreference', 'starteddate', 'completeddate', 'fee', 'state', 'product', 'begunstigterauftraggeber', 'buchungsdetails', 'betrageur', 'saldo', 'kategorie'])];
 
 // PayPal service movements — never spending on their own.
 const PP_SERVICE = /bankgutschrift|bankeinzahlung|von nutzer eingeleitete abbuchung|nutzerinitiierte abbuchung|bank deposit|bank funding|withdrawal|abbuchung auf bankkonto|wahrungsumrechnung|währungsumrechnung|currency conversion|credit card (deposit|withdrawal)|kreditkartengutschrift|autorisierung|authorization|hold on|einbehaltung|freigabe|guthabenaufladung|bankkontoabbuchung|general authorization|reserve/i;
@@ -23,11 +23,40 @@ export function parseStatementFile(name: string, buf: Uint8Array): ParseResult {
   const rows = parseCsv(text);
   const ppHead = findHeader(rows, PP_HEADS);
   const skHead = findHeader(rows, SK_HEADS);
-  if (skHead >= 0 && rows[skHead].some((c) => /auftragskonto|buchungstag/i.test(headKey(c)))) return parseSparkasse(rows, skHead, name);
+  if (skHead >= 0 && isSparkasseHead(rows[skHead])) return parseSparkasse(rows, skHead, name);
   if (ppHead >= 0 && rows[ppHead].some((c) => /transaktionscode|transactionid|brutto|gross/.test(headKey(c)))) return parsePayPal(rows, ppHead, name);
   const gh = findHeader(rows, GENERIC_HEADS);
-  if (gh >= 0) return parseGeneric(rows, gh, name);
-  throw new Error('Не удалось распознать формат CSV. Поддерживаются выписки PayPal и Sparkasse (CSV-CAMT / MT940).');
+  if (gh >= 0) return parseBankCsv(rows, gh, name, text);
+  throw new Error('Не удалось распознать формат CSV. Скачайте в онлайн-банкинге выписку «CSV» (Umsätze → Export) — подходят Sparkasse, Volksbank, DKB, ING, N26, Commerzbank, comdirect, Deutsche Bank, Postbank, Revolut, PayPal и большинство других.');
+}
+
+/** Sparkasse CSV-CAMT / MT940: "Auftragskonto" + "Beguenstigter/Zahlungspflichtiger". */
+function isSparkasseHead(head: string[]): boolean {
+  const k = head.map(headKey);
+  return k.includes('auftragskonto') && (k.includes('beguenstigterzahlungspflichtiger') || k.includes('begunstigterzahlungspflichtiger') || k.includes('buchungstag'));
+}
+
+/** Which bank produced a CSV — by its header row, preamble text or file name. */
+export function detectBank(head: string[], text: string, file: string): string {
+  const k = new Set(head.map(headKey));
+  const pre = (text.slice(0, 1500) + ' ' + file).toLowerCase();
+  if (k.has('namezahlungsbeteiligter') || k.has('bezeichnungauftragskonto') || /volksbank|raiffeisen|\bvr ?bank|vr-bank|sparda|psd bank/.test(pre)) return 'volksbank';
+  if (k.has('zahlungsempfangerin') || k.has('zahlungspflichtiger') || /\bdkb\b|deutsche kreditbank/.test(pre)) return 'dkb';
+  if (k.has('auftraggeberempfanger') || /\bing\b|ing-diba|ing diba/.test(pre)) return 'ing';
+  if (k.has('partnername') || k.has('amounteur') || /\bn26\b/.test(pre)) return 'n26';
+  if (k.has('umsatzineur') || /comdirect/.test(pre)) return 'comdirect';
+  if (k.has('completeddate') || k.has('starteddate') || /revolut/.test(pre)) return 'revolut';
+  if (k.has('begunstigterauftraggeber') || /deutsche bank/.test(pre)) return 'deutschebank';
+  if (k.has('buchungsdetails') || /postbank/.test(pre)) return 'postbank';
+  if (k.has('ibankontoinhaber') || k.has('umsatzart') && k.has('kategorie') || /commerzbank/.test(pre)) return 'commerzbank';
+  if (/sparkasse/.test(pre)) return 'sparkasse';
+  return 'other';
+}
+
+/** Last digits of the payment card, if the bank prints it ("Debitk.15", "Karte …1234"). */
+export function cardOf(text: string): string | undefined {
+  const m = text.match(/Debitk\.\s*(\d+)/i) || text.match(/\b(?:Karten?(?:nummer|nr\.?)?|Card)\s*[:.#]?\s*(?:[xX*.•]{2,}\s*)?(\d{4})\b/i);
+  return m?.[1];
 }
 
 // ---------------------------------------------------------------- PayPal CSV
@@ -103,7 +132,7 @@ function parseSparkasse(all: string[][], h: number, file: string): ParseResult {
     const party = clean(g('beguenstigterzahlungspflichtiger', 'begunstigterzahlungspflichtiger', 'empfanger', 'auftraggeber', 'name'));
     const info = clean(g('info'));
     const cur = (g('waehrung', 'wahrung') || 'EUR').toUpperCase();
-    const card = (purpose.match(/Debitk\.\s*(\d+)/i) || [])[1];
+    const card = cardOf(purpose);
     const seed = [g('auftragskonto'), date, amount, party, purpose, text, g('kundenreferenzendtoend', 'mandatsreferenz')].join('|');
     let id = 'S-' + hash(seed);
     const n = counts.get(id) || 0; counts.set(id, n + 1);
@@ -121,21 +150,74 @@ function parseSparkasse(all: string[][], h: number, file: string): ParseResult {
 }
 
 // ---------------------------------------------------------------- other banks
-function parseGeneric(all: string[][], h: number, file: string): ParseResult {
+/**
+ * Any bank CSV with a recognizable header: Volksbank, DKB, ING, N26, comdirect,
+ * Commerzbank, Deutsche Bank, Postbank, Revolut and similar exports.
+ */
+function parseBankCsv(all: string[][], h: number, file: string, text: string): ParseResult {
   const head = all[h];
+  const bank = detectBank(head, text, file);
+  const keys = new Set(head.map(headKey));
   const out: RawRow[] = [];
   const warnings: string[] = [];
+  const counts = new Map<string, number>();
+  // US/ISO style numbers ("-12.50") are used by N26 and Revolut
+  const dotDecimal = bank === 'n26' || bank === 'revolut' || all.slice(h + 1, h + 15).some((r) => r.some((c) => /^-?\d+\.\d{2}$/.test(c.trim())));
+  const money = (v: string) => (v ? parseCents(dotDecimal && /^-?[\d,]*\.\d{1,2}$/.test(v.trim()) ? v.replace(/,/g, '').replace('.', ',') : v) : null);
   for (let i = h + 1; i < all.length; i++) {
-    const g = getter(head, all[i]);
-    const date = parseDate(g('buchungstag', 'buchungsdatum', 'datum', 'date', 'valutadatum'));
-    let amount = parseCents(g('betrag', 'amount', 'umsatz', 'brutto', 'gross'));
-    if (amount != null && /^(s|soll|debit)$/i.test(g('sollhaben', 'sh', 'creditdebit')) && amount > 0) amount = -amount;
-    if (!date || amount == null) { warnings.push(`Строка ${i + 1}: пропущена`); continue; }
-    const payee = clean(g('empfanger', 'auftraggeber', 'name', 'payee', 'beguenstigterzahlungspflichtiger', 'description'));
-    const memo = clean(g('verwendungszweck', 'description', 'buchungstext', 'memo'));
-    out.push({ date, amount, payee: payee || memo.slice(0, 60), memo, account: 'other', extId: 'G-' + hash([date, amount, payee, memo, i].join('|')), line: i + 1 });
+    const r = all[i];
+    if (r.length < 3) continue;
+    const g = getter(head, r);
+    const date = parseDate(g('buchungstag', 'buchungsdatum', 'buchung', 'bookingdate', 'completeddate', 'datum', 'date', 'starteddate', 'valutadatum', 'wertstellung'));
+    let amount = money(g('betrag', 'betrageur', 'umsatzineur', 'umsatz', 'amounteur', 'amount', 'brutto', 'gross'));
+    if (amount == null && (keys.has('soll') || keys.has('haben'))) {
+      const soll = money(g('soll')), haben = money(g('haben'));
+      amount = soll ? -Math.abs(soll) : haben ? Math.abs(haben) : null;
+    }
+    if (amount != null && /^(s|soll|debit|d)$/i.test(g('sollhaben', 'sh', 'creditdebit', 'debitcredit')) && amount > 0) amount = -amount;
+    if (amount != null && bank === 'revolut') amount -= Math.abs(money(g('fee')) || 0);
+    if (!date || amount == null || amount === 0) {
+      if (r.join('').trim() && !/kontostand|saldo|summe|alter|neuer/i.test(r.join(' '))) warnings.push(`Строка ${i + 1}: пропущена (нет даты или суммы)`);
+      continue;
+    }
+    const outgoing = amount < 0;
+    const party = clean(
+      (outgoing ? g('zahlungsempfangerin', 'empfanger', 'empfaengerin') : g('zahlungspflichtiger', 'auftraggeber')) ||
+      g('namezahlungsbeteiligter', 'auftraggeberempfanger', 'begunstigterauftraggeber', 'beguenstigterzahlungspflichtiger', 'partnername', 'payee', 'name', 'empfanger', 'auftraggeber', 'zahlungsempfangerin', 'zahlungspflichtiger'),
+    );
+    // comdirect keeps the details in "Buchungstext" and the kind in "Vorgang"
+    const typeText = clean(bank === 'comdirect' ? g('vorgang') : g('buchungstext', 'umsatzart', 'umsatztyp', 'vorgang', 'transactiontype', 'type'));
+    let purpose = clean(bank === 'comdirect' ? g('buchungstext') : g('verwendungszweck', 'paymentreference', 'buchungsdetails', 'description', 'memo'));
+    let payee = party;
+    if (!payee && bank === 'comdirect') {
+      // comdirect: "Auftraggeber: X Buchungstext: Y" / "Empfänger: X Kto/IBAN: …"
+      const m = purpose.match(/(?:Auftraggeber|Empf(?:ä|ae)nger)\s*:\s*(.+?)(?:\s+(?:Buchungstext|Kto\/IBAN|IBAN|BLZ)\s*:|$)/i);
+      if (m) payee = clean(m[1]);
+    }
+    if (!payee && bank === 'revolut') payee = clean(g('description'));
+    if (!payee) payee = purpose.slice(0, 60) || typeText || bankName(bank);
+    if (purpose === payee) purpose = '';
+    const state = g('state', 'status');
+    const cur = (g('waehrung', 'wahrung', 'currency', 'originalcurrency') || 'EUR').toUpperCase();
+    const seed = [bank, date, amount, payee, purpose, g('kundenreferenz', 'mandatsreferenz', 'iban', 'partneriban')].join('|');
+    let id = 'B-' + hash(seed);
+    const n = counts.get(id) || 0; counts.set(id, n + 1);
+    if (n) id += '-' + n;
+    const row: RawRow = {
+      date, amount, payee: payee.slice(0, 120), memo: clean([typeText, purpose].filter(Boolean).join(' · ')), type: typeText,
+      account: bank, extId: id, card: cardOf(purpose + ' ' + typeText), currency: cur.length === 3 ? cur : 'EUR', line: i + 1,
+    };
+    if (row.currency !== 'EUR' && bank !== 'n26') row.skip = `Валюта ${row.currency}`;
+    if (/vorgemerkt|pending|ausstehend|nicht gebucht/i.test(state)) row.pending = true;
+    if (/reverted|declined|failed|storniert|abgelehnt/i.test(state)) row.skip = 'Отменено';
+    out.push(row);
   }
-  return { kind: 'generic-csv', rows: out, warnings };
+  if (!out.length) throw new Error('В файле не найдено ни одной операции. Проверьте, что это выписка операций (Umsätze), а не отчёт или выписка остатков.');
+  return { kind: bank === 'other' ? 'generic-csv' : 'bank-csv', rows: out, warnings };
+}
+
+function bankName(id: string): string {
+  return ({ volksbank: 'Volksbank', dkb: 'DKB', ing: 'ING', n26: 'N26', comdirect: 'comdirect', revolut: 'Revolut', deutschebank: 'Deutsche Bank', postbank: 'Postbank', commerzbank: 'Commerzbank', sparkasse: 'Sparkasse' } as Record<string, string>)[id] || 'Банк';
 }
 
 // ---------------------------------------------------------------- PDF statements
@@ -152,7 +234,7 @@ export function parsePdfLines(lines: PdfLine[], file: string): ParseResult {
     const r = parsePayPalPdf(lines);
     if (r.rows.length) return r;
   }
-  return parseBankPdf(lines, isPP);
+  return parseBankPdf(lines, isPP, file);
 }
 
 /** PayPal monthly statement: table "Datum Typ Name E-Mail Transaktionscode Brutto Entgelt Netto". */
@@ -222,10 +304,11 @@ function parsePayPalPdf(lines: PdfLine[]): ParseResult {
 }
 
 /** Bank statements (Sparkasse Kontoauszug and similar). Uses Soll/Haben columns when present. */
-function parseBankPdf(lines: PdfLine[], isPP: boolean): ParseResult {
+function parseBankPdf(lines: PdfLine[], isPP: boolean, file = ''): ParseResult {
   const text = lines.map((r) => r.line).join('\n');
-  const isSK = /sparkasse|kontoauszug|buchungstag|kontostand am|wertstellung/i.test(text) && !isPP;
-  const account = isPP ? 'paypal' : isSK ? 'sparkasse' : 'other';
+  const detected = isPP ? 'paypal' : detectBank([], text, file);
+  const isSK = !isPP && (detected === 'sparkasse' || (detected === 'other' && /\bS-?Giro|Sparkasse/i.test(text)));
+  const account = isPP ? 'paypal' : isSK ? 'sparkasse' : detected;
   const yr = Number((text.match(/(?:Kontoauszug|Abrechnung|Zeitraum|Auszug)[^\n]{0,60}?(20\d{2})/i) || text.match(/\b(20\d{2})\b/) || [])[1]) || new Date().getFullYear();
   const out: RawRow[] = [];
   const warnings: string[] = [];
@@ -249,7 +332,7 @@ function parseBankPdf(lines: PdfLine[], isPP: boolean): ParseResult {
         if (/^(kartenzahlung|lastschrift|uberweisung|überweisung|gutschrift|dauerauftrag|zahlung|allgemeine|basislastschrift|echtzeit|einzug|entgelt|lohn|gehalt)/i.test(last.payee) && !/^\d/.test(line) && !/debitk/i.test(line)) {
           last.payee = clean(line.split('//')[0]).slice(0, 80);
         }
-        const card = (line.match(/Debitk\.\s*(\d+)/i) || [])[1];
+        const card = cardOf(line);
         if (card) last.card = card;
       }
       continue;
@@ -284,10 +367,10 @@ function parseBankPdf(lines: PdfLine[], isPP: boolean): ParseResult {
     const row: RawRow = { date, amount, payee: name.slice(0, 120), memo: name, type: name.split(' ')[0], account, extId: id, line: page };
     if (/\b(?:USD|CHF|GBP|CAD|PLN|UAH|JPY|CZK)\b|[$£]/.test(line)) row.skip = 'Проверьте валюту вручную';
     if (/vorgemerkt/i.test(line)) row.pending = true;
-    const card = (line.match(/Debitk\.\s*(\d+)/i) || [])[1];
+    const card = cardOf(line);
     if (card) row.card = card;
     out.push(row);
     last = row;
   }
-  return { kind: isPP ? 'paypal-pdf' : isSK ? 'sparkasse-pdf' : 'unknown', rows: out, warnings };
+  return { kind: isPP ? 'paypal-pdf' : isSK ? 'sparkasse-pdf' : 'bank-pdf', rows: out, warnings };
 }

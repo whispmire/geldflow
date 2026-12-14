@@ -3,10 +3,11 @@ import { HALF, SHARED, UNKNOWN } from './types';
 
 export const APP_NAME = 'GeldFlow';
 
-export const DEFAULT_PEOPLE: Person[] = [
-  { id: 'danylo', name: 'Danylo', short: 'D', color: '#7c5cff' },
-  { id: 'nataliia', name: 'Nataliia', short: 'N', color: '#ec5f9a' },
-];
+/** People are created by the first-run wizard (or taken from a GeldFlow 3 workbook). */
+export const DEFAULT_PEOPLE: Person[] = [];
+
+/** Colours offered for new people. */
+export const PERSON_COLORS = ['#7c5cff', '#ec5f9a', '#18a87c', '#e08a2c', '#0ea5c6', '#e5484d'];
 
 export const OWNER_SPECIAL: Record<string, { name: string; short: string; color: string }> = {
   [SHARED]: { name: 'Общие', short: 'О', color: '#2fb3a3' },
@@ -30,17 +31,40 @@ export const DEFAULT_CATEGORIES: Category[] = [
 ];
 
 export const DEFAULT_ACCOUNTS: Account[] = [
-  { id: 'sparkasse', name: 'Sparkasse', kind: 'bank', color: '#e5202e', onBudget: true },
-  { id: 'paypal', name: 'PayPal', kind: 'paypal', color: '#1d6fe0', onBudget: true },
   { id: 'cash', name: 'Наличные', kind: 'cash', color: '#6b7a90', onBudget: true },
-  { id: 'excel', name: 'Excel (архив)', kind: 'other', color: '#1f8a52', onBudget: true },
 ];
 
-export const PORTALS = {
-  paypalReport: 'https://www.paypal.com/reports/dlog',
-  paypalStatements: 'https://www.paypal.com/reports/accountStatements',
-  sparkassePostbox: 'https://www.sparkasse-sha.de/de/home/onlinebanking/e_postfach/Posteingang.html?n=true&stref=servicelink',
-  sparkasseAccounts: 'https://www.sparkasse-sha.de/de/home/onlinebanking/finanzuebersicht.html?n=true',
+/** Banks offered in the first-run wizard. `id` is also the account id the importer uses. */
+export interface BankInfo { id: string; name: string; color: string; kind: Account['kind']; url?: string; export: string }
+export const BANKS: BankInfo[] = [
+  { id: 'sparkasse', name: 'Sparkasse', color: '#e5202e', kind: 'bank', url: 'https://www.sparkasse.de/', export: 'Онлайн-банкинг → Umsätze → Export «CSV-CAMT», или PDF-выписки из Postfach' },
+  { id: 'paypal', name: 'PayPal', color: '#1d6fe0', kind: 'paypal', url: 'https://www.paypal.com/reports/dlog', export: 'Berichte → Aktivitäten herunterladen → CSV «Alle Transaktionen», или ежемесячные PDF-выписки' },
+  { id: 'volksbank', name: 'Volksbank / Raiffeisenbank', color: '#0066b3', kind: 'bank', url: 'https://www.vr.de/', export: 'Umsätze → Exportieren → CSV' },
+  { id: 'dkb', name: 'DKB', color: '#148dea', kind: 'bank', url: 'https://banking.dkb.de/', export: 'Umsätze → Download → CSV' },
+  { id: 'ing', name: 'ING', color: '#ff6200', kind: 'bank', url: 'https://banking.ing.de/', export: 'Umsatzanzeige → Export → CSV' },
+  { id: 'commerzbank', name: 'Commerzbank', color: '#ffcc00', kind: 'bank', url: 'https://www.commerzbank.de/', export: 'Umsätze → Export → CSV' },
+  { id: 'deutschebank', name: 'Deutsche Bank', color: '#0018a8', kind: 'bank', url: 'https://meine.deutsche-bank.de/', export: 'Umsätze → Export → CSV' },
+  { id: 'postbank', name: 'Postbank', color: '#ffcc00', kind: 'bank', url: 'https://banking.postbank.de/', export: 'Umsätze → Export → CSV' },
+  { id: 'comdirect', name: 'comdirect', color: '#fff500', kind: 'bank', url: 'https://www.comdirect.de/', export: 'Umsätze → Export → CSV' },
+  { id: 'n26', name: 'N26', color: '#36a18b', kind: 'bank', url: 'https://app.n26.com/', export: 'Downloads → Kontoauszüge / CSV' },
+  { id: 'revolut', name: 'Revolut', color: '#191c1f', kind: 'bank', url: 'https://app.revolut.com/', export: 'Счёт → Выписка → Excel/CSV' },
+  { id: 'other', name: 'Другой банк', color: '#6b7a90', kind: 'other', export: 'Экспорт операций в CSV из онлайн-банкинга' },
+];
+
+export function bankInfo(id: string): BankInfo | undefined {
+  return BANKS.find((b) => b.id === id);
+}
+
+/** Account for an id the importer produced (sparkasse, paypal, dkb …). */
+export function accountFor(id: string): Account {
+  if (id === 'excel') return { id, name: 'Книга Excel (GeldFlow 3)', kind: 'other', color: '#1d7a46', onBudget: true };
+  const b = bankInfo(id);
+  return { id, name: b?.name || id, kind: b?.kind || 'bank', color: b?.color || '#6b7a90', onBudget: true, url: b?.url };
+}
+
+export const PAYPAL_LINKS = {
+  report: 'https://www.paypal.com/reports/dlog',
+  statements: 'https://www.paypal.com/reports/accountStatements',
 };
 
 export function defaultSettings(home = ''): Settings {
@@ -67,102 +91,63 @@ export function defaultSettings(home = ''): Settings {
 }
 
 // ----------------------------------------------------------------------------
-// System rules. Carried over from GeldFlow 3.1 (detect()/suggest()/family map).
-// Pattern: "/regex/" on normalized words of payee+memo+type, or plain substring
-// on the squashed text. Owners: D = danylo, N = nataliia, B = half, S = shared.
+// System rules: merchant → category, the same for every household. Who paid is
+// learned per household (cards, PayPal account, corrections) and never shipped.
+// Pattern: "/regex/" on normalized words of payee+memo+type, or plain substring.
 // ----------------------------------------------------------------------------
-type SysRule = [name: string, pattern: string, category: string | '', owner: string | '', extra?: Partial<Rule>];
-
-const D = 'danylo', N = 'nataliia', B = HALF, S = SHARED;
+type SysRule = [name: string, pattern: string, category: string, extra?: Partial<Rule>];
 
 const SYS: SysRule[] = [
   // income
-  ['Hans Ihro · зарплата', '/hans ?ihro/', 'income', D, { sign: 'in' }],
-  ['Kindergeld', '/kindergeld|familienkasse|\\bkg\\d+fk/', 'income', S, { sign: 'in' }],
-  ['Bundesagentur / Jobcenter', '/bundesagentur|jobcenter|arbeitsagentur/', 'income', N, { sign: 'in' }],
-  ['Зарплата / пособия', '/gehalt|lohn|rente\\b|salary|ausbildungsverguetung|ausbildungsvergutung|honorar|pflegegeld/', 'income', '', { sign: 'in' }],
-  ['AOK · выплаты', '/\\baok\\b/', 'income', N, { sign: 'in' }],
-  // fixed / contracts
-  ['Табак', '/zigarett|tabakwaren|tabakautomat|zigarill|cigarette|\\btabak\\b|tobacco/', 'personal', N],
-  ['ZARA', '/\\bzara\\b/', 'clothes', D],
-  ['Claude (через Apple)', '/apple ?services|apple com bill|appledienste|apple dienste/', 'fixed', D, { amountMin: 2200, amountMax: 2200, sign: 'out', setPayee: 'Claude' }],
-  ['ИИ-подписки','/openai|chatgpt|perplexity|midjourney|anthropic|claude ai|claudeai|copilot|gemini advanced|cursor ai|mistral ai/', 'fixed', D],
-  ['Cloudflare', '/cloudflare/', 'personal', D],
-  ['Цифровые сервисы', '/github|digitalocean|hetzner|vercel|netlify|adguard/', 'fixed', D],
-  ['Цветы', '/blume|florist|bluten|blumen|flowers|fleurop/', 'events', N],
-  ['AOK · оплата', '/\\baok\\b/', 'health', N, { sign: 'out' }],
-  ['Sparkasse · обслуживание', '/entgeltabrechnung|kontofuhrung|kontofuehrung|rechnungsabschluss/', 'fixed', B],
-  ['Наличные', '/geldautomat|bargeld|atm withdrawal|^ga nr|\\bga nr\\b|auszahlung/', 'personal', N],
-  ['АЗС и киоски', '/tankstelle|tankshop|tankautomat|\\bshell\\b|\\baral\\b|jet tank|\\bagip\\b|\\besso\\b|toto lotto|totalenergies|lotto tabak|\\bavia\\b|\\bomv\\b/', 'personal', N],
-  ['Stiftung Warentest', '/stiftung ?warentest/', 'personal', D],
-  ['Wizz Air', '/wizz ?air/', 'events', B],
-  ['Flix / SNCF', '/flixbus|flixtrain|\\bsncf\\b|\\bflix\\b/', 'events', D],
-  ['Miete', '/\\bmiete\\b/', 'fixed', B],
-  ['Shop 44', '/shop ?44/', 'personal', N],
-  ['K Kiosk', '/k ?kiosk/', 'personal', N],
-  ['Telekom Festnetz', '/festnetz|telekom deutschland/', 'fixed', B],
-  ['Stadtwerke', '/stadtwerke|grundversorg/', 'fixed', B],
-  ['WGV Rechtsschutz', '/rechtsschutz|gemeindeversicher|\\bwgv\\b/', 'fixed', B],
-  ['LVM Haftpflicht', '/\\blvm\\b|haftpflicht/', 'fixed', B],
-  ['Rundfunkbeitrag', '/rundfunkbeitrag|beitragsservice/', 'fixed', B],
-  ['DB-Abo / Deutschlandticket', '/db vertrieb|dbvertrieb|db abo|deutschlandticket|deutsche bahn|jugendbw/', 'fixed', D],
-  ['SIM24 / Drillisch', '/drillisch|sim24/', 'fixed', D],
-  ['freenet · залог', '/freenet.*(kaution|sicherheitsleist)|(kaution|sicherheitsleist).*freenet/', 'debts', D],
-  ['freenet', '/freenet/', 'fixed', D],
-  ['SIMon mobile', '/simon ?mobile/', 'fixed', N],
-  ['Amazon Prime', '/amazon ?prime|amzn ?prime|prime video/', 'fixed', D],
-  ['Vodafone', '/vodafone/', 'fixed', B],
-  // tech & online
-  ['Техника и цифровые покупки', '/mediamarkt|media markt|\\bsaturn\\b|galaxus|mindfactory|notebooksbilliger|mms e ?commerce|proshop|cyberport|apple|icloud|microsoft|\\bhonor\\b|google ?payment|google ?play|samsung|xiaomi|lenovo|huawei|nvidia|steam ?games|steampowered|xsolla|starlink|logitech|telekom ?shop|elektronik|hardware|laptop|notebook|grafikkarte/', 'personal', D],
-  ['Goodnotes', '/goodnotes/', 'education', D],
-  ['Amazon', '/amazon|amzn/', 'personal', D],
-  ['OTTO', '/\\botto\\b/', 'personal', D],
-  ['Lidl.de', '/lidl digital|lidl deutschland online|lidl de\\b|\\bldd gmbh/', 'personal', D],
-  ['Kaufland Marketplace', '/kaufland ?marktplatz|kaufland ?online|kaufland ?marketplace/', 'personal', D],
-  ['AliExpress / eBay', '/aliexpress|\\bebay\\b|temu|shein|wish com/', 'personal', D],
-  // clothes
-  ['Одежда', '/tom ?tailor|new ?yorker|ernsting|uniqlo|zalando|about ?you|scayle|t ?shirt ?factory|deichmann|vinted|\\bc ?a\\b|\\bh ?m\\b|primark|kik\\b|takko|snipes/', 'clothes', N],
-  // food out
-  ['Кафе и рестораны', '/mcdonald|yorma|asiamo|gastronomie|restaurant|cafe|burger ?king|imbiss|doner|doener|lieferando|subway|pizzeria|kfc\\b|starbucks|backerei|baeckerei|baecker|backer/', 'food', D],
-  // groceries
-  ['Продукты', '/edeka|kaufland|greiner|mix ?markt|\\brewe\\b|netto|penny|tegut|lebensmittel|\\baldi\\b|\\blidl\\b|norma\\b|globus|marktkauf|real\\b/', 'food', N],
-  // health
-  ['Аптеки и медицина', '/apotheke|pharmacy|zahnarzt|klinik|clinic|krankenhaus|gesundheit|meddent|arztpraxis|praxis dr|physiotherap|optiker|fielmann|rems murr gesundheit|rmg/', 'health', N],
-  // care
-  ['Уход и косметика', '/\\bdm\\b|dm drogerie|\\bmuller\\b|\\bmueller\\b|rossmann|drogerie|douglas|parfumerie|parfuemerie|friseur|hair ?& ?beauty|hair beauty|wittkotter|wittkoetter|kosmetik|nagelstudio/', 'care', N],
+  ['Kindergeld', '/kindergeld|familienkasse|\\bkg\\d+fk/', 'income', { sign: 'in', setOwner: SHARED }],
+  ['Зарплата / пособия', '/gehalt|lohn|rente\\b|salary|ausbildungsverguetung|ausbildungsvergutung|honorar|pflegegeld|bundesagentur|jobcenter|arbeitsagentur|elterngeld|wohngeld|bafog|bafoeg/', 'income', { sign: 'in' }],
+  // housing & contracts
+  ['Аренда', '/\\bmiete\\b|nebenkosten|hausverwaltung|wohnungsbau|vermietung/', 'fixed', { sign: 'out' }],
+  ['Коммунальные услуги', '/stadtwerke|grundversorg|strom|energie|\\beon\\b|e on energie|vattenfall|enbw|yello|gasversorg|wasserversorg/', 'fixed', { sign: 'out' }],
+  ['Связь и интернет', '/telekom|festnetz|vodafone|o2 |telefonica|1 ?1 telecom|1und1|congstar|drillisch|sim24|simon ?mobile|freenet|aldi talk|lebara|lycamobile|klarmobil|pyur|unitymedia/', 'fixed'],
+  ['Страховки', '/versicherung|haftpflicht|rechtsschutz|\\bwgv\\b|\\blvm\\b|allianz|\\bhuk\\b|ergo|\\baxa\\b|generali|devk|debeka|signal iduna|gothaer/', 'fixed', { sign: 'out' }],
+  ['Rundfunkbeitrag', '/rundfunkbeitrag|beitragsservice/', 'fixed'],
+  ['Транспортный абонемент', '/db vertrieb|dbvertrieb|db abo|deutschlandticket|d ticket|jugendbw|\\bvvs\\b|\\bmvv\\b|\\bhvv\\b|\\bbvg\\b|\\brmv\\b|\\bvrs\\b/', 'fixed'],
+  ['Банк · обслуживание', '/entgeltabrechnung|kontofuhrung|kontofuehrung|rechnungsabschluss|kontoentgelt/', 'fixed'],
+  ['Подписки и стриминг', '/netflix|spotify|disney|dazn|youtube premium|apple ?services|apple com bill|appledienste|google ?one|icloud|amazon ?prime|amzn ?prime|prime video|audible|deezer|crunchyroll/', 'fixed'],
+  ['ИИ и софт', '/openai|chatgpt|perplexity|midjourney|anthropic|claude ai|claudeai|copilot|gemini advanced|cursor ai|mistral ai|github|digitalocean|hetzner|vercel|netlify|adguard|adobe|microsoft 365|dropbox|1password|nordvpn/', 'fixed'],
+  ['Залоги (Kaution)', '/kaution|sicherheitsleist|mietsicherheit/', 'debts'],
+  ['Кредиты и рассрочки', '/darlehen|tilgung|kreditrate|ratenkredit|kredit rate/', 'debts', { sign: 'out' }],
+  // groceries & food out
+  ['Кафе и рестораны', '/mcdonald|gastronomie|restaurant|cafe|burger ?king|imbiss|doner|doener|lieferando|wolt|uber eats|subway|pizzeria|kfc\\b|starbucks|backerei|baeckerei|baecker|backer|kantine/', 'food'],
+  ['Продукты', '/edeka|kaufland|mix ?markt|\\brewe\\b|netto|penny|tegut|lebensmittel|\\baldi\\b|\\blidl\\b|norma\\b|globus|marktkauf|real\\b|denns|alnatura|bio ?company|hit markt|famila|combi\\b|nahkauf|getranke|getraenke/', 'food'],
+  // health & care
+  ['Аптеки и медицина', '/apotheke|pharmacy|zahnarzt|klinik|clinic|krankenhaus|gesundheit|arztpraxis|praxis dr|physiotherap|optiker|fielmann|apollo optik|krankenkasse|\\baok\\b|\\btk\\b techniker|barmer|\\bdak\\b/', 'health'],
+  ['Уход и косметика', '/\\bdm\\b|dm drogerie|\\bmuller\\b|\\bmueller\\b|rossmann|drogerie|douglas|parfumerie|parfuemerie|friseur|barber|hair ?& ?beauty|hair beauty|kosmetik|nagelstudio|flaconi/', 'care'],
   // home
-  ['Товары для дома', '/woolworth|\\btedi\\b|hagebau|hornbach|ikea|baumarkt|bauhaus|action ?markt|\\baction\\b|flexispot|mobel|moebel|obi markt|\\bobi\\b|jysk|depot\\b|kik textil/', 'home', N],
-  // events & travel
-  ['События и поездки', '/booking com|afisha|airbnb|eventim|hotel|kinoheld|cinema|kino\\b|ticketmaster|reservix|flughafen|ryanair|eurowings|lufthansa/', 'events', D],
-  ['Образование', '/udemy|coursera|sprachkurs|hochschule|universitat|universitaet|volkshochschule|\\bvhs\\b|skillshare|duolingo/', 'education', D],
+  ['Товары для дома', '/woolworth|\\btedi\\b|hagebau|hornbach|ikea|baumarkt|bauhaus|action ?markt|\\baction\\b|mobel|moebel|\\bobi\\b|jysk|depot\\b|poco|roller|xxxlutz|kik textil|toom/', 'home'],
+  // clothes
+  ['Одежда и обувь', '/\\bzara\\b|tom ?tailor|new ?yorker|ernsting|uniqlo|zalando|about ?you|deichmann|vinted|\\bc ?a\\b|\\bh ?m\\b|primark|takko|snipes|bershka|pull ?bear|esprit|s oliver|jack ?jones|nike|adidas|puma|foot ?locker|reno\\b/', 'clothes'],
+  // personal / online / tech
+  ['Техника и электроника', '/mediamarkt|media markt|\\bsaturn\\b|galaxus|mindfactory|notebooksbilliger|proshop|cyberport|alternate|conrad|\\bapple store|samsung|xiaomi|lenovo|logitech|steam ?games|steampowered|xsolla|playstation|nintendo|xbox/', 'personal'],
+  ['Онлайн-покупки', '/amazon|amzn|\\botto\\b|ebay|aliexpress|temu|shein|wish com|kaufland ?marktplatz|lidl digital|bol com|etsy|wish/', 'personal'],
+  ['Наличные', '/geldautomat|bargeld|atm withdrawal|bargeldauszahlung|\\bga nr\\b/', 'personal'],
+  ['АЗС', '/tankstelle|tankshop|tankautomat|\\bshell\\b|\\baral\\b|jet tank|\\bagip\\b|\\besso\\b|totalenergies|\\bavia\\b|\\bomv\\b|\\bstar tank/', 'personal'],
+  ['Табак и лото', '/zigarett|tabakwaren|tabakautomat|\\btabak\\b|tobacco|toto lotto|lotto tabak|kiosk/', 'personal'],
+  // events & travel & education
+  ['События и поездки', '/booking com|airbnb|eventim|hotel|kinoheld|cinema|cinemaxx|\\bkino\\b|ticketmaster|reservix|flughafen|ryanair|eurowings|lufthansa|wizz ?air|easyjet|condor|flixbus|flixtrain|\\bsncf\\b|blume|florist|blumen|fleurop/', 'events'],
+  ['Образование', '/udemy|coursera|sprachkurs|hochschule|universitat|universitaet|volkshochschule|\\bvhs\\b|skillshare|duolingo|goodnotes|thalia|hugendubel/', 'education'],
 ];
 
 export function systemRules(createdAt: string): Rule[] {
-  const out: Rule[] = [];
   let p = 500;
-  for (const [name, pattern, category, owner, extra] of SYS) {
-    out.push({
-      id: 'sys-' + name.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/-+$/, ''),
-      name,
-      enabled: true,
-      field: 'any',
-      pattern,
-      setCategory: category || undefined,
-      setOwner: owner || undefined,
-      origin: 'system',
-      priority: p--,
-      createdAt,
-      ...extra,
-    });
-  }
-  // Cards (Sparkasse "Debitk.NN") identify who paid. Stronger than merchant rules.
-  const cards: [string, string][] = [['0', N], ['15', D], ['1', D]];
-  for (const [card, owner] of cards) {
-    out.push({ id: 'sys-card-' + card, name: `Карта Debitk.${card}`, enabled: true, field: 'any', pattern: '', card, setOwner: owner, origin: 'system', priority: 800, createdAt });
-  }
-  // Purchases paid through PayPal belong to Danylo (the PayPal account is Danylo's).
-  out.push({ id: 'sys-paypal-owner', name: 'Покупки через PayPal', enabled: true, field: 'any', pattern: '', account: 'paypal', setOwner: D, origin: 'system', priority: 700, createdAt });
-  return out;
+  return SYS.map(([name, pattern, category, extra]) => ({
+    id: 'sys-' + name.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/-+$/, ''),
+    name,
+    enabled: true,
+    field: 'any' as const,
+    pattern,
+    setCategory: category,
+    origin: 'system' as const,
+    priority: p--,
+    createdAt,
+    ...extra,
+  }));
 }
 
 /** Known subscriptions & contracts with cancellation links (from 3.1 serviceDefs). */
@@ -172,7 +157,6 @@ export const KNOWN_SERVICES: { name: string; match: string; url?: string; catego
   { name: 'Stadtwerke', match: '/stadtwerke/' },
   { name: 'Telekom Festnetz', match: '/telekom|festnetz/', url: 'https://www.telekom.de/mein-kundencenter' },
   { name: 'Deutschlandticket', match: '/db abo|dbabo|deutschlandticket|db vertrieb|dbvertrieb/', url: 'https://abo.bahn.de/' },
-  { name: 'D-Ticket JugendBW', match: '/jugendbw/' },
   { name: 'SIM24', match: '/drillisch|sim24/', url: 'https://service.sim24.de/' },
   { name: 'SIMon mobile', match: '/simon ?mobile/', url: 'https://www.simonmobile.de/' },
   { name: 'Amazon Prime', match: '/amazon ?prime|amzn ?prime/', url: 'https://www.amazon.de/primecentral' },
@@ -211,5 +195,6 @@ export function emptyDb(home = ''): Db {
     imports: [],
     notices: [],
     history: [],
+    setup: { done: false },
   };
 }

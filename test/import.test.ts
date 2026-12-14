@@ -7,6 +7,7 @@ import { buildPreview } from '../src/shared/matching';
 import { commitImport, undo, redo, updateTxns, applyRulesToHistory } from '../src/shared/ops';
 import { emptyDb } from '../src/shared/defaults';
 import { buildLedger } from '../src/shared/ledger';
+import { assignCard, setupHousehold } from '../src/shared/household';
 import type { Db } from '../src/shared/types';
 
 const fx = (n: string) => new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', n)));
@@ -45,10 +46,13 @@ describe('statement parsing', () => {
 describe('import pipeline', () => {
   it('assigns owners by card', () => {
     const db = fresh();
+    setupHousehold(db, { people: [{ name: 'Anna' }, { name: 'Ben' }], banks: ['sparkasse'] });
+    assignCard(db, '15', 'anna', 'sparkasse');
+    assignCard(db, '0', 'ben', 'sparkasse');
     importFile(db, 'sparkasse.csv');
     const byAmount = (a: number) => db.txns.find((t) => t.amount === a)!;
-    expect(byAmount(-2345).owner).toBe('danylo');
-    expect(byAmount(-1290).owner).toBe('nataliia');
+    expect(byAmount(-2345).owner).toBe('anna');
+    expect(byAmount(-1290).owner).toBe('ben');
   });
 
   it('does not double-count a PayPal purchase debited from the bank', () => {

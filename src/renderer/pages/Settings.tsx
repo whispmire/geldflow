@@ -1,7 +1,8 @@
 // Settings: appearance, family, categories, accounts, notifications, backups, transfer, security, updates.
 import { useEffect, useState } from 'react';
 import type { Account, Category, Db, Person } from '../../shared/types';
-import { money, uid } from '../../shared/util';
+import type { CardInfo } from '../../shared/household';
+import { money, plural, uid } from '../../shared/util';
 import { Icon } from '../components/Icon';
 import { Field, Modal, MoneyInput, PageHead, Seg, Switch, ask, promptText } from '../components/ui';
 import { gf, op, run, useApp } from '../state';
@@ -17,8 +18,10 @@ export function Settings({ db }: { db: Db }) {
   const [cat, setCat] = useState<Category | null>(null);
   const [opening, setOpening] = useState(db.opening);
   const update = useApp((st) => st.update);
+  const [cards, setCards] = useState<CardInfo[]>([]);
   const refresh = async () => { setBackups(await gf().backups()); };
-  useEffect(() => { gf().info().then(setInfo); refresh(); gf().legacyList().then(setLegacy); }, []);
+  const loadCards = async () => { setCards(await gf().cards()); };
+  useEffect(() => { gf().info().then(setInfo); refresh(); gf().legacyList().then(setLegacy); loadCards(); }, []);
 
   const putPerson = (p: Person) => op('putItem', 'people', p, `участник «${p.name}»`);
   const putAccount = (a: Account) => op('putItem', 'accounts', a, `счёт «${a.name}»`);
@@ -30,20 +33,43 @@ export function Settings({ db }: { db: Db }) {
         <Section icon="sun" title="Внешний вид">
           <Row t="Тема"><Seg value={s.theme} onChange={(v) => { set({ theme: v }); }} options={[['system', 'Как в Windows'], ['light', 'Светлая'], ['dark', 'Тёмная']]} /></Row>
           <Row t="Плотность"><Seg value={s.density} onChange={(v) => set({ density: v })} options={[['comfortable', 'Обычная'], ['compact', 'Компактная']]} /></Row>
-          <Row t="Владельцы в таблице месяца" s="Цветные значки D / N в ячейках"><Switch on={s.gridShowOwners} onChange={(v) => set({ gridShowOwners: v })} /></Row>
+          <Row t="Владельцы в таблице месяца" s="Цветные инициалы участников в ячейках"><Switch on={s.gridShowOwners} onChange={(v) => set({ gridShowOwners: v })} /></Row>
           <Row t="Скрывать пустые категории" s="В таблице месяца по умолчанию"><Switch on={s.gridHideEmpty} onChange={(v) => set({ gridHideEmpty: v })} /></Row>
           <Row t="Скрывать суммы" s="Размытие — для работы при посторонних (наведите, чтобы увидеть)"><Switch on={s.hideAmounts} onChange={(v) => set({ hideAmounts: v })} /></Row>
         </Section>
 
-        <Section icon="users" title="Семья">
+        <Section icon="users" title="Семья" right={<button className="btn sm" onClick={async () => { const n = await promptText('Новый участник', 'Имя'); if (n?.trim()) op('addPerson', n.trim()); }}><Icon name="plus" />Участник</button>}>
+          {db.people.length === 0 && <div className="small muted">Участников нет — расходы не делятся по людям.</div>}
           {db.people.map((p) => (
             <div className="li" key={p.id}>
               <input type="color" value={p.color} onChange={(e) => putPerson({ ...p, color: e.target.value })} style={{ width: 30, height: 30, border: 0, background: 'none', padding: 0 }} />
               <input className="input sm grow" defaultValue={p.name} onBlur={(e) => e.target.value && e.target.value !== p.name && putPerson({ ...p, name: e.target.value })} />
               <input className="input sm" style={{ width: 50, textAlign: 'center' }} defaultValue={p.short} maxLength={2} onBlur={(e) => e.target.value && e.target.value !== p.short && putPerson({ ...p, short: e.target.value })} />
+              {db.people.length > 1 && <button className="btn sm ghost icon" title="Удалить участника" onClick={async () => { if (await ask(`Удалить «${p.name}»? Его операции останутся, но станут «не определён». Можно отменить через Ctrl+Z.`, 'Удалить', true)) op('removePerson', p.id); }}><Icon name="trash" /></button>}
             </div>
           ))}
           <div className="small muted" style={{ marginTop: 6 }}>Кроме людей, расход может быть «Общим» или «Пополам» (делится поровну).</div>
+          {db.people.length > 1 && cards.length > 0 && <>
+            <div className="sep" />
+            <div className="t" style={{ fontWeight: 600, marginBottom: 4 }}>Карты</div>
+            {cards.map((c) => (
+              <div className="li" key={c.account + c.card}>
+                <Icon name="wallet" size={16} className="muted" />
+                <div className="grow"><div className="t">…{c.card} <span className="small muted">{db.accounts.find((a) => a.id === c.account)?.name || c.account}</span></div><div className="s ell1">{c.count} {plural(c.count, 'операция', 'операции', 'операций')} · {c.samples.join(', ')}</div></div>
+                <select className="select sm" value={c.owner || ''} onChange={async (e) => { if (e.target.value) { await op('assignCard', c.card, e.target.value, c.account); loadCards(); } }}>
+                  <option value="">— чья? —</option>
+                  {db.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  <option value="shared">Общая</option>
+                </select>
+              </div>
+            ))}
+          </>}
+          <div className="sep" />
+          <div className="row wrap">
+            <button className="btn sm" title="Создаёт правила «кто обычно платит здесь» по уже размеченным операциям" onClick={() => op('learnHistory')}><Icon name="wand" />Выучить по истории</button>
+            <button className="btn sm ghost" title="Участники, счета, категории и ваши правила — без операций" onClick={() => run(gf().packExport())}><Icon name="download" />Сохранить настройки семьи</button>
+            <button className="btn sm ghost" onClick={async () => { if (await ask('Добавить участников, счета, категории и правила из файла настроек семьи? Операции не меняются.', 'Загрузить')) { const r = await run(gf().packImport()); if (r) loadCards(); } }}><Icon name="upload" />Загрузить</button>
+          </div>
         </Section>
 
         <Section icon="grid" title="Категории" right={<button className="btn sm" onClick={() => setCat({ id: uid('cat-'), name: '', short: '', icon: 'bag', color: '#6d4aff', kind: 'expense', order: db.categories.length + 1 })}><Icon name="plus" />Категория</button>}>

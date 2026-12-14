@@ -1,0 +1,7 @@
+;
+"Umsätze Girokonto";"Zeitraum: 30 Tage";
+"Neuer Kontostand";"1.000,00 EUR";
+
+"Buchungstag";"Wertstellung (Valuta)";"Vorgang";"Buchungstext";"Umsatz in EUR";
+"03.03.2026";"03.03.2026";"Lastschrift / Belastung";"Auftraggeber: Drogeriemarkt Muster Buchungstext: Einkauf";"-19,95";
+"05.03.2026";"05.03.2026";"Übertrag / Überweisung";"Empfänger: Muster Anna Kto/IBAN: DE00000000000000000005 Buchungstext: Taschengeld";"-50,00";

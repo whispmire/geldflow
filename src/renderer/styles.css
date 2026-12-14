@@ -319,3 +319,38 @@ button.chip:hover { border-color: var(--line); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 1200px) { .grid3 { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------------------------------------------------------------- first-run wizard */
+.onb { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(1200px 600px at 15% -10%, var(--brand-soft), transparent 60%), radial-gradient(900px 500px at 110% 110%, rgba(236, 95, 154, 0.12), transparent 60%), var(--bg); overflow: auto; padding: 32px 16px; }
+.onb-card { width: min(720px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 80px -30px rgba(40, 20, 120, 0.35); padding: 26px 30px 22px; animation: onb-in 0.35s ease; }
+@keyframes onb-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } }
+.onb-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.onb-head b { font-size: 16px; }
+.onb-dots { margin-left: auto; display: flex; gap: 6px; }
+.onb-dots span { width: 26px; height: 5px; border-radius: 4px; background: var(--bg-2); transition: background 0.25s; }
+.onb-dots span.on { background: var(--grad); }
+.onb-body h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 10px; letter-spacing: -0.02em; }
+.onb-body h2 { font-size: 22px; margin: 4px 0 6px; letter-spacing: -0.01em; }
+.onb-body .lead { font-size: 15px; color: var(--text-2); max-width: 560px; line-height: 1.5; }
+.onb-feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 6px; }
+.onb-feats > div { background: var(--bg-2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.onb-feats svg { color: var(--brand); width: 20px; height: 20px; margin-bottom: 4px; }
+.onb-feats span { font-size: 12.5px; color: var(--muted); }
+.onb-foot { display: flex; align-items: center; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.onb-foot .spacer { flex: 1; }
+.onb-people { display: flex; flex-direction: column; gap: 10px; }
+.onb-person { display: flex; align-items: center; gap: 10px; }
+.onb-person .avatar { width: 36px; height: 36px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.onb-person .input { height: 40px; font-size: 15px; }
+.onb-colors { display: flex; gap: 5px; }
+.onb-colors button { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.onb-colors button.on { border-color: var(--text); }
+.onb-banks { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.onb-bank { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-weight: 550; }
+.onb-bank.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+.onb-bank .dot, .onb-hints .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.onb-q { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.onb-hints { margin-top: 6px; }
+.onb-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.onb-summary > div { background: var(--bg-2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 640px) { .onb-feats, .onb-summary { grid-template-columns: 1fr; } }

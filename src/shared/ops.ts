@@ -8,6 +8,7 @@ import { HALF, UNKNOWN } from './types';
 import { classify, inputOf, learnRule } from './rules';
 import { detectSubscriptions, priceHistory, subMatches } from './subscriptions';
 import { addDays, monthOf, nowIso, todayISO, uid } from './util';
+import { accountFor } from './defaults';
 
 type Item = { id: string };
 
@@ -167,6 +168,10 @@ export function splitTxn(db: Db, id: string, splits: Split[]) {
 // ---------------------------------------------------------------- import
 export function commitImport(db: Db, preview: ImportPreview, decisions: Record<string, Partial<ImportCandidate>>) {
   const ch = new Change(db);
+  // a statement from a bank we have not seen yet adds that account
+  for (const id of new Set(preview.candidates.map((c) => c.row.account))) {
+    if (id && !db.accounts.some((a) => a.id === id)) ch.put('accounts', accountFor(id));
+  }
   let added = 0, dup = 0, skipped = 0;
   let from = '', to = '';
   for (const c0 of preview.candidates) {
