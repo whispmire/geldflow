@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import type { PdfLine, PdfItem } from './statements';
+import { t as tr } from '../../shared/i18n';
 
 let mod: any;
 
@@ -20,7 +21,7 @@ export async function pdfLines(buf: Uint8Array): Promise<PdfLine[]> {
   const task = lib.getDocument({ data: buf.slice(), isEvalSupported: false, useSystemFonts: false, disableFontFace: true, verbosity: 0, standardFontDataUrl: std });
   const doc = await task.promise;
   try {
-    if (doc.numPages > 200) throw new Error('Больше 200 страниц. Разделите выписку или используйте CSV.');
+    if (doc.numPages > 200) throw new Error(tr('Больше 200 страниц. Разделите выписку или используйте CSV.'));
     const out: PdfLine[] = [];
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);

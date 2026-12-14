@@ -56,4 +56,42 @@ describe('store', () => {
     expect(checkPin('2468', h)).toBe(true);
     expect(checkPin('1357', h)).toBe(false);
   });
+
+  it('encrypts the database, the previous copy and the backups with a password', () => {
+    const dir = tmp();
+    const data = path.join(dir, 'data');
+    const s = new Store(data, dir);
+    s.set(sample()); s.flush();
+    s.backup('manual');
+    s.set({ ...s.db, txns: [...s.db.txns] }); s.flush();
+    expect(fs.readFileSync(s.file, 'utf8')).toContain('Testmarkt');
+    const n = s.setPassword('richtig-geheim');
+    expect(n).toBe(1); // the manual backup was re-encrypted
+    expect(s.encrypted).toBe(true);
+    for (const f of [s.file, s.prev, ...s.listBackups().map((b) => b.file)]) {
+      const raw = fs.readFileSync(f);
+      expect(raw.subarray(0, 6).toString()).toBe('GF4DB1');
+      expect(raw.includes(Buffer.from('Testmarkt'))).toBe(false);
+    }
+    // a fresh start cannot read it without the password
+    const s2 = new Store(data, dir);
+    expect(s2.needsPassword()).toBe(true);
+    expect(s2.load()).toBeNull();
+    expect(() => s2.unlock('falsch')).toThrow('WRONG_PASSWORD');
+    const db = s2.unlock('richtig-geheim');
+    expect(db.txns[0].payee).toBe('Testmarkt');
+    expect(s2.restore(s2.listBackups()[0].file).txns).toHaveLength(1);
+    // change the password, then turn encryption off again
+    expect(s2.checkPassword('falsch')).toBe(false);
+    expect(s2.checkPassword('richtig-geheim')).toBe(true);
+    s2.setPassword('neues-passwort');
+    const s3 = new Store(data, dir);
+    expect(() => s3.unlock('richtig-geheim')).toThrow('WRONG_PASSWORD');
+    s3.unlock('neues-passwort');
+    expect(s3.listBackups().every((b) => s3.readBackup(b.file).txns.length === 1)).toBe(true);
+    s3.setPassword(null);
+    expect(new Store(data, dir).needsPassword()).toBe(false);
+    expect(fs.readFileSync(s3.file, 'utf8')).toContain('Testmarkt');
+    expect(new Store(data, dir).load()?.txns).toHaveLength(1);
+  });
 });

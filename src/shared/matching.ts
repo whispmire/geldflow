@@ -1,6 +1,7 @@
 import type { Db, ImportCandidate, ImportKind, ImportPreview, Obligation, RawRow, Txn } from './types';
 import { classify, inputOf } from './rules';
 import { addDays, diffDays, hash, squash, uid, words } from './util';
+import { t as tr } from './i18n';
 
 const PAYPAL_RE = /paypal/;
 
@@ -46,19 +47,19 @@ export function buildPreview(db: Db, rows: RawRow[], meta: { fileName: string; k
       review: c0.review,
     };
     if (row.skip) { cand.accept = false; cand.review = row.skip; cand.confidence = 1; candidates.push(cand); continue; }
-    if (batchSeen.has(key)) { cand.accept = false; cand.duplicateOf = 'batch'; cand.review = 'Повтор в файле'; candidates.push(cand); continue; }
+    if (batchSeen.has(key)) { cand.accept = false; cand.duplicateOf = 'batch'; cand.review = tr('Повтор в файле'); candidates.push(cand); continue; }
     batchSeen.add(key);
 
     // 1. exact duplicate by external id
     const ex = row.extId ? byExt.get(row.extId) : undefined;
-    if (ex) { cand.accept = false; cand.duplicateOf = ex.id; cand.confidence = 1; cand.why = 'уже есть в базе'; candidates.push(cand); continue; }
+    if (ex) { cand.accept = false; cand.duplicateOf = ex.id; cand.confidence = 1; cand.why = tr('уже есть в базе'); candidates.push(cand); continue; }
 
     // 2. fuzzy duplicate: a migrated/manual txn with same amount near the date
     const fuzzy = findFuzzy(pool, row);
     if (fuzzy) {
       fuzzy.used = true;
       cand.accept = false; cand.duplicateOf = fuzzy.t.id; cand.confidence = 0.9;
-      cand.why = 'совпадает с записью ' + fuzzy.t.date.split('-').reverse().join('.') + ' · ' + fuzzy.t.payee;
+      cand.why = tr('совпадает с записью ') + fuzzy.t.date.split('-').reverse().join('.') + ' · ' + fuzzy.t.payee;
       candidates.push(cand); continue;
     }
 
@@ -68,7 +69,7 @@ export function buildPreview(db: Db, rows: RawRow[], meta: { fileName: string; k
       if (pp) {
         pp.used = true;
         cand.mirrors = pp.t.id; cand.mirrorAction = 'exclude-new';
-        cand.why = 'списание PayPal за «' + pp.t.payee + '»';
+        cand.why = tr('списание PayPal за «') + pp.t.payee + '»';
         cand.category = pp.t.category; cand.owner = pp.t.owner; cand.confidence = 0.95; cand.review = undefined;
       } else {
         // maybe it settles an open "pay later" purchase
@@ -76,27 +77,27 @@ export function buildPreview(db: Db, rows: RawRow[], meta: { fileName: string; k
         if (ob) {
           const src = db.txns.find((t) => t.id === ob.linkedTxn);
           cand.settles = ob.id; cand.confidence = 0.92; cand.review = undefined;
-          cand.why = 'оплата «Später bezahlen» · ' + ob.counterparty;
+          cand.why = tr('оплата «Später bezahlen» · ') + ob.counterparty;
           if (src) { cand.category = src.category; cand.owner = src.owner; cand.payee = src.payee; }
         } else {
           cand.payee = cand.payee && !/paypal/i.test(cand.payee) ? cand.payee : 'PayPal';
-          cand.review = cand.review || 'Списание PayPal — детали появятся после импорта выписки PayPal';
+          cand.review = cand.review || tr('Списание PayPal — детали появятся после импорта выписки PayPal');
         }
       }
     }
     if (row.account === 'paypal' && row.amount < 0 && !row.payLater) {
       const bank = findMirror(pool, row, (t) => t.account !== 'paypal' && !t.excluded && isPaypalMirror(t), true);
-      if (bank) { bank.used = true; cand.mirrors = bank.t.id; cand.mirrorAction = 'exclude-existing'; cand.why += ' · заменяет списание PayPal в банке'; }
+      if (bank) { bank.used = true; cand.mirrors = bank.t.id; cand.mirrorAction = 'exclude-existing'; cand.why += tr(' · заменяет списание PayPal в банке'); }
     }
 
     // 4. refunds
     if (row.amount > 0 && cand.category !== 'income') {
       const orig = findRefundOrigin(db, row, cand.payee);
-      if (orig) { cand.refundOf = orig.id; cand.category = orig.category; cand.owner = orig.owner; cand.confidence = Math.max(cand.confidence, 0.9); cand.review = undefined; cand.why = 'возврат за покупку ' + orig.date.split('-').reverse().join('.'); }
+      if (orig) { cand.refundOf = orig.id; cand.category = orig.category; cand.owner = orig.owner; cand.confidence = Math.max(cand.confidence, 0.9); cand.review = undefined; cand.why = tr('возврат за покупку ') + orig.date.split('-').reverse().join('.'); }
     }
     if (row.amount > 0) {
       const ob = findExpected(db, row, cand.payee);
-      if (ob) { cand.settles = ob.id; cand.why += ' · закрывает «' + ob.title + '»'; if (cand.category === 'income' && ob.kind !== 'loan') { cand.category = ob.kind === 'deposit' ? 'debts' : cand.category; } cand.review = undefined; }
+      if (ob) { cand.settles = ob.id; cand.why += tr(' · закрывает «') + ob.title + '»'; if (cand.category === 'income' && ob.kind !== 'loan') { cand.category = ob.kind === 'deposit' ? 'debts' : cand.category; } cand.review = undefined; }
     }
     candidates.push(cand);
   }

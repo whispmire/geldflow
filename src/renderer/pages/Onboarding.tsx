@@ -7,8 +7,9 @@ import { BANKS, PERSON_COLORS, bankInfo } from '../../shared/defaults';
 import type { CardInfo } from '../../shared/household';
 import { money, plural } from '../../shared/util';
 import { Icon, Logo } from '../components/Icon';
-import { MoneyInput, Owner } from '../components/ui';
+import { MoneyInput, Owner, Seg } from '../components/ui';
 import { gf, op, run } from '../state';
+import { LANGS, t, type Lang } from '../../shared/i18n';
 
 type Step = 'welcome' | 'people' | 'banks' | 'statements' | 'cards' | 'balance' | 'done';
 const ORDER: Step[] = ['welcome', 'people', 'banks', 'statements', 'cards', 'balance', 'done'];
@@ -87,55 +88,58 @@ export function Onboarding({ db }: { db: Db }) {
 
         {step === 'welcome' && (
           <div className="onb-body">
-            <h1>Семейный бюджет без таблиц</h1>
-            <p className="lead">GeldFlow сам разбирает выписки банка и PayPal, раскладывает траты по категориям и показывает, кто сколько потратил. Всё хранится только на этом компьютере.</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+              <Seg value={(db.settings.lang || 'ru') as Lang} onChange={(v) => op('updateSettings', { lang: v })} options={LANGS} />
+            </div>
+            <h1>{t('Семейный бюджет без таблиц')}</h1>
+            <p className="lead">{t('GeldFlow сам разбирает выписки банка и PayPal, раскладывает траты по категориям и показывает, кто сколько потратил. Всё хранится только на этом компьютере.')}</p>
             <div className="onb-feats">
-              <div><Icon name="upload" /><b>Выписки CSV и PDF</b><span>Sparkasse, Volksbank, DKB, ING, N26, PayPal и другие</span></div>
-              <div><Icon name="users" /><b>Один или двое</b><span>Личные и общие расходы, «пополам»</span></div>
-              <div><Icon name="shield" /><b>Офлайн и надёжно</b><span>Резервные копии и отмена любого действия</span></div>
+              <div><Icon name="upload" /><b>{t('Выписки CSV, PDF, CAMT и онлайн-банк')}</b><span>{t('Sparkasse, Volksbank, DKB, ING, N26, PayPal и другие')}</span></div>
+              <div><Icon name="users" /><b>{t('Один или двое')}</b><span>{t('Личные и общие расходы, «пополам»')}</span></div>
+              <div><Icon name="shield" /><b>{t('Офлайн и надёжно')}</b><span>{t('Резервные копии и отмена любого действия')}</span></div>
             </div>
             <div className="onb-foot">
-              <button className="btn ghost" onClick={async () => { const r = await run(gf().packImport()); if (r) await op('finishSetup'); }}><Icon name="file" />У меня есть файл настроек семьи</button>
+              <button className="btn ghost" onClick={async () => { const r = await run(gf().packImport()); if (r) await op('finishSetup'); }}><Icon name="file" />{t('У меня есть файл настроек семьи')}</button>
               <span className="spacer" />
-              <button className="btn primary" autoFocus onClick={() => go('people')}>Начать<Icon name="right" /></button>
+              <button className="btn primary" autoFocus onClick={() => go('people')}>{t('Начать')}<Icon name="right" /></button>
             </div>
           </div>
         )}
 
         {step === 'people' && (
           <div className="onb-body">
-            <h2>Кто ведёт бюджет?</h2>
-            <p className="muted">Имена нужны, чтобы делить расходы. Потом можно добавить участников или переименовать.</p>
+            <h2>{t('Кто ведёт бюджет?')}</h2>
+            <p className="muted">{t('Имена нужны, чтобы делить расходы. Потом можно добавить участников или переименовать.')}</p>
             <div className="seg" style={{ margin: '14px 0' }}>
-              <button className={count === 1 ? 'on' : ''} onClick={() => setCount(1)}>Только я</button>
-              <button className={count === 2 ? 'on' : ''} onClick={() => setCount(2)}>Нас двое</button>
+              <button className={count === 1 ? 'on' : ''} onClick={() => setCount(1)}>{t('Только я')}</button>
+              <button className={count === 2 ? 'on' : ''} onClick={() => setCount(2)}>{t('Нас двое')}</button>
             </div>
             <div className="onb-people">
               {Array.from({ length: count }, (_, i) => (
                 <div className="onb-person" key={i}>
                   <span className="avatar" style={{ background: colors[i] }}>{(names[i] || '').trim().slice(0, 1).toUpperCase() || '?'}</span>
-                  <input className="input grow" placeholder={i === 0 ? 'Ваше имя' : 'Имя партнёра'} value={names[i]} autoFocus={i === 0} maxLength={40}
+                  <input className="input grow" placeholder={i === 0 ? t('Ваше имя') : t('Имя партнёра')} value={names[i]} autoFocus={i === 0} maxLength={40}
                     onChange={(e) => setNames((n) => n.map((x, j) => (j === i ? e.target.value : x)))}
                     onKeyDown={(e) => { if (e.key === 'Enter' && namesOk) go('banks'); }} />
                   <div className="onb-colors">
-                    {PERSON_COLORS.map((c) => <button key={c} title="Цвет" className={colors[i] === c ? 'on' : ''} style={{ background: c }} onClick={() => setColors((x) => x.map((y, j) => (j === i ? c : y)))} />)}
+                    {PERSON_COLORS.map((c) => <button key={c} title={t('Цвет')} className={colors[i] === c ? 'on' : ''} style={{ background: c }} onClick={() => setColors((x) => x.map((y, j) => (j === i ? c : y)))} />)}
                   </div>
                 </div>
               ))}
             </div>
-            {count === 2 && <p className="small muted" style={{ marginTop: 10 }}>Кроме личных расходов у вас будут «Общие» и «Пополам» — например, аренда и продукты.</p>}
+            {count === 2 && <p className="small muted" style={{ marginTop: 10 }}>{t('Кроме личных расходов у вас будут «Общие» и «Пополам» — например, аренда и продукты.')}</p>}
             <div className="onb-foot">
-              <button className="btn ghost" onClick={() => go('welcome')}><Icon name="left" />Назад</button>
+              <button className="btn ghost" onClick={() => go('welcome')}><Icon name="left" />{t('Назад')}</button>
               <span className="spacer" />
-              <button className="btn primary" disabled={!namesOk} onClick={() => go('banks')}>Дальше<Icon name="right" /></button>
+              <button className="btn primary" disabled={!namesOk} onClick={() => go('banks')}>{t('Дальше')}<Icon name="right" /></button>
             </div>
           </div>
         )}
 
         {step === 'banks' && (
           <div className="onb-body">
-            <h2>Где хранятся деньги?</h2>
-            <p className="muted">Отметьте банки и PayPal, из которых будете загружать выписки. Незнакомый банк тоже подойдёт — нужен экспорт в CSV.</p>
+            <h2>{t('Где хранятся деньги?')}</h2>
+            <p className="muted">{t('Отметьте банки и PayPal, из которых будете загружать выписки. Незнакомый банк тоже подойдёт — нужен экспорт в CSV.')}</p>
             <div className="onb-banks">
               {BANKS.map((b) => {
                 const on = banks.includes(b.id);
@@ -148,39 +152,39 @@ export function Onboarding({ db }: { db: Db }) {
             </div>
             {banks.includes('paypal') && count === 2 && (
               <div className="onb-q">
-                <b>Чей аккаунт PayPal?</b>
+                <b>{t('Чей аккаунт PayPal?')}</b>
                 <div className="seg">
                   {people.map((n, i) => <button key={i} className={ppOwner === i ? 'on' : ''} onClick={() => setPpOwner(i)}>{n}</button>)}
-                  <button className={ppOwner === 'shared' ? 'on' : ''} onClick={() => setPpOwner('shared')}>Общий</button>
+                  <button className={ppOwner === 'shared' ? 'on' : ''} onClick={() => setPpOwner('shared')}>{t('Общий')}</button>
                 </div>
               </div>
             )}
             <div className="onb-foot">
-              <button className="btn ghost" onClick={() => go('people')}><Icon name="left" />Назад</button>
+              <button className="btn ghost" onClick={() => go('people')}><Icon name="left" />{t('Назад')}</button>
               <span className="spacer" />
-              <button className="btn primary" disabled={busy} onClick={createHousehold}>Дальше<Icon name="right" /></button>
+              <button className="btn primary" disabled={busy} onClick={createHousehold}>{t('Дальше')}<Icon name="right" /></button>
             </div>
           </div>
         )}
 
         {step === 'statements' && (
           <div className="onb-body">
-            <h2>Загрузите выписки</h2>
-            <p className="muted">По ним GeldFlow узнает ваши траты, доходы, подписки и карты. Лучше всего — операции за 2–3 последних месяца.</p>
+            <h2>{t('Загрузите выписки')}</h2>
+            <p className="muted">{t('По ним GeldFlow узнает ваши траты, доходы, подписки и карты. Лучше всего — операции за 2–3 последних месяца.')}</p>
             <label className={'drop' + (over ? ' over' : '')} style={{ margin: '12px 0' }}
               onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setOver(true); }} onDragLeave={() => setOver(false)}
               onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); const f = [...e.dataTransfer.files].filter((x) => /\.(csv|pdf|txt)$/i.test(x.name)); if (f.length) void importFiles(f); }}>
               <input type="file" multiple accept=".csv,.pdf,.CSV,.PDF,.txt" style={{ display: 'none' }} onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) void importFiles(f); }} />
               <Icon name={busy ? 'refresh' : 'upload'} className={busy ? 'spin' : ''} />
-              <b>{busy ? 'Читаю выписки…' : 'Перетащите CSV или PDF сюда'}</b>
-              <div className="muted">или нажмите, чтобы выбрать. Можно несколько файлов сразу.</div>
+              <b>{busy ? t('Читаю выписки…') : t('Перетащите CSV или PDF сюда')}</b>
+              <div className="muted">{t('или нажмите, чтобы выбрать. Можно несколько файлов сразу.')}</div>
             </label>
             {imported.length > 0 && (
               <div className="list">
                 {imported.map((r, i) => (
                   <div className="li" key={i}>
                     <Icon name={r.status === 'error' ? 'alert' : 'check'} size={16} className={r.status === 'error' ? 'neg' : 'pos'} />
-                    <div className="grow"><div className="t ell1">{r.file}</div><div className="s">{r.status === 'error' ? r.error : r.status === 'already' ? 'уже загружено' : `${r.summary?.add ?? 0} ${plural(r.summary?.add ?? 0, 'операция', 'операции', 'операций')}${r.summary?.dup ? ` · повторов ${r.summary.dup}` : ''}`}</div></div>
+                    <div className="grow"><div className="t ell1">{r.file}</div><div className="s">{r.status === 'error' ? r.error : r.status === 'already' ? t('уже загружено') : `${r.summary?.add ?? 0} ${plural(r.summary?.add ?? 0, 'операция', 'операции', 'операций')}${r.summary?.dup ? t(' · повторов {dup}', { dup: r.summary.dup }) : ''}`}</div></div>
                   </div>
                 ))}
               </div>
@@ -197,72 +201,72 @@ export function Onboarding({ db }: { db: Db }) {
               </div>
             )}
             <div className="onb-foot">
-              <span className="small muted">{totalAdded ? `Загружено операций: ${totalAdded}` : 'Выписки можно добавить и позже'}</span>
+              <span className="small muted">{totalAdded ? t('Загружено операций: {totalAdded}', { totalAdded }) : t('Выписки можно добавить и позже')}</span>
               <span className="spacer" />
-              <button className="btn primary" disabled={busy} onClick={afterStatements}>{imported.length ? 'Дальше' : 'Пропустить'}<Icon name="right" /></button>
+              <button className="btn primary" disabled={busy} onClick={afterStatements}>{imported.length ? t('Дальше') : t('Пропустить')}<Icon name="right" /></button>
             </div>
           </div>
         )}
 
         {step === 'cards' && (
           <div className="onb-body">
-            <h2>Чья это карта?</h2>
-            <p className="muted">В выписке есть оплаты разными картами. Укажите владельца — все покупки по этой карте будут записываться на этого человека.</p>
+            <h2>{t('Чья это карта?')}</h2>
+            <p className="muted">{t('В выписке есть оплаты разными картами. Укажите владельца — все покупки по этой карте будут записываться на этого человека.')}</p>
             <div className="list" style={{ marginTop: 10 }}>
               {cards.map((c) => (
                 <div className="li" key={c.account + c.card}>
                   <span className="cat-ico" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name="wallet" /></span>
                   <div className="grow">
-                    <div className="t">Карта …{c.card} <span className="muted small">· {bankInfo(c.account)?.name || c.account}</span></div>
-                    <div className="s ell1">{c.count} {plural(c.count, 'операция', 'операции', 'операций')} на {money(Math.abs(c.total))} · {c.samples.join(', ')}</div>
+                    <div className="t">{t('Карта …')}{c.card} <span className="muted small">· {bankInfo(c.account)?.name || c.account}</span></div>
+                    <div className="s ell1">{c.count} {plural(c.count, 'операция', 'операции', 'операций')}{' '}{t('на')}{' '}{money(Math.abs(c.total))} · {c.samples.join(', ')}</div>
                   </div>
                   <div className="seg">
                     {db.people.map((p) => <button key={p.id} className={c.owner === p.id ? 'on' : ''} onClick={async () => { await op('assignCard', c.card, p.id, c.account); await loadCards(); }}>{p.name}</button>)}
-                    <button className={c.owner === SHARED ? 'on' : ''} onClick={async () => { await op('assignCard', c.card, SHARED, c.account); await loadCards(); }}>Общая</button>
+                    <button className={c.owner === SHARED ? 'on' : ''} onClick={async () => { await op('assignCard', c.card, SHARED, c.account); await loadCards(); }}>{t('Общая')}</button>
                   </div>
                 </div>
               ))}
             </div>
             <div className="onb-foot">
-              <button className="btn ghost" onClick={() => go('statements')}><Icon name="left" />Назад</button>
+              <button className="btn ghost" onClick={() => go('statements')}><Icon name="left" />{t('Назад')}</button>
               <span className="spacer" />
-              <button className="btn primary" onClick={() => go('balance')}>Дальше<Icon name="right" /></button>
+              <button className="btn primary" onClick={() => go('balance')}>{t('Дальше')}<Icon name="right" /></button>
             </div>
           </div>
         )}
 
         {step === 'balance' && (
           <div className="onb-body">
-            <h2>Сколько денег сейчас?</h2>
-            <p className="muted">Сумма на всех счетах вместе (банк + PayPal + наличные) на сегодня. От неё GeldFlow посчитает остаток и прогноз. Можно пропустить.</p>
+            <h2>{t('Сколько денег сейчас?')}</h2>
+            <p className="muted">{t('Сумма на всех счетах вместе (банк + PayPal + наличные) на сегодня. От неё GeldFlow посчитает остаток и прогноз. Можно пропустить.')}</p>
             <div className="row" style={{ margin: '16px 0', maxWidth: 320 }}>
-              <MoneyInput value={balance} onChange={setBalance} autoFocus placeholder="например 1.250,00" onEnter={() => go('done')} />
+              <MoneyInput value={balance} onChange={setBalance} autoFocus placeholder={t('например 1.250,00')} onEnter={() => go('done')} />
               <span className="muted">€</span>
             </div>
             <div className="onb-foot">
-              <button className="btn ghost" onClick={() => go(cards.length ? 'cards' : 'statements')}><Icon name="left" />Назад</button>
+              <button className="btn ghost" onClick={() => go(cards.length ? 'cards' : 'statements')}><Icon name="left" />{t('Назад')}</button>
               <span className="spacer" />
-              <button className="btn primary" onClick={() => go('done')}>{balance == null ? 'Пропустить' : 'Дальше'}<Icon name="right" /></button>
+              <button className="btn primary" onClick={() => go('done')}>{balance == null ? t('Пропустить') : t('Дальше')}<Icon name="right" /></button>
             </div>
           </div>
         )}
 
         {step === 'done' && (
           <div className="onb-body">
-            <h2>Всё готово</h2>
+            <h2>{t('Всё готово')}</h2>
             <div className="onb-summary">
-              <div><span className="muted">Участники</span><div className="row wrap">{db.people.map((p) => <span key={p.id} className="row" style={{ gap: 6 }}><Owner db={db} id={p.id} sm />{p.name}</span>)}</div></div>
-              <div><span className="muted">Операций</span><b>{db.txns.length}</b></div>
-              <div><span className="muted">Счета</span><b>{db.accounts.filter((a) => a.kind !== 'cash').map((a) => a.name).join(', ') || '—'}</b></div>
-              {balance != null && <div><span className="muted">Остаток сегодня</span><b>{money(balance)}</b></div>}
+              <div><span className="muted">{t('Участники')}</span><div className="row wrap">{db.people.map((p) => <span key={p.id} className="row" style={{ gap: 6 }}><Owner db={db} id={p.id} sm />{p.name}</span>)}</div></div>
+              <div><span className="muted">{t('Операций')}</span><b>{db.txns.length}</b></div>
+              <div><span className="muted">{t('Счета')}</span><b>{db.accounts.filter((a) => a.kind !== 'cash').map((a) => a.name).join(', ') || '—'}</b></div>
+              {balance != null && <div><span className="muted">{t('Остаток сегодня')}</span><b>{money(balance)}</b></div>}
             </div>
             <div className="tip info" style={{ marginTop: 14 }}>
               <div className="ic"><Icon name="sparkles" /></div>
-              <div><b>Дальше всё просто</b><p>Раз в неделю-две загружайте свежие выписки — перетащите файл в окно или сохраните его в папку выписок. Если GeldFlow ошибётся с категорией или владельцем, исправьте один раз — он запомнит.</p></div>
+              <div><b>{t('Дальше всё просто')}</b><p>{t('Раз в неделю-две загружайте свежие выписки — перетащите файл в окно или сохраните его в папку выписок. Если GeldFlow ошибётся с категорией или владельцем, исправьте один раз — он запомнит.')}</p></div>
             </div>
             <div className="onb-foot">
               <span className="spacer" />
-              <button className="btn primary" autoFocus disabled={busy} onClick={finish}>Открыть GeldFlow<Icon name="right" /></button>
+              <button className="btn primary" autoFocus disabled={busy} onClick={finish}>{t('Открыть GeldFlow')}<Icon name="right" /></button>
             </div>
           </div>
         )}

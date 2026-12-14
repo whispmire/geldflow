@@ -16,7 +16,7 @@ await build({
   ...common,
   entryPoints: ['src/main/main.ts'],
   outfile: 'out/main/main.js',
-  external: ['electron', 'pdfjs-dist', 'exceljs', 'electron-updater', 'electron-log'],
+  external: ['electron', 'pdfjs-dist', 'exceljs', 'electron-updater', 'electron-log', 'lib-fints'],
 });
 
 await build({

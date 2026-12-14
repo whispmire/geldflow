@@ -191,6 +191,10 @@ export interface Settings {
   gridShowOwners: boolean;
   gridHideEmpty: boolean;
   lastSeenVersion?: string;
+  /** Interface language (absent = Russian, the original). */
+  lang?: 'ru' | 'de' | 'en';
+  /** FinTS product registration number (overrides the built-in one). */
+  fintsProductId?: string;
 }
 
 export type Collection =
@@ -225,7 +229,7 @@ export interface ImportFile {
   to?: ISODate;
 }
 
-export type ImportKind = 'paypal-csv' | 'sparkasse-csv' | 'paypal-pdf' | 'sparkasse-pdf' | 'bank-csv' | 'bank-pdf' | 'generic-csv' | 'unknown';
+export type ImportKind = 'camt' | 'mt940' | 'fints' | 'paypal-csv' | 'sparkasse-csv' | 'paypal-pdf' | 'sparkasse-pdf' | 'bank-csv' | 'bank-pdf' | 'generic-csv' | 'unknown';
 
 export interface Notice {
   id: string;
@@ -257,6 +261,8 @@ export interface Db {
   imports: ImportFile[];
   notices: Notice[];
   history: HistoryEntry[];
+  /** Online banking (FinTS) connections; the PIN is never stored. */
+  bankLinks?: BankLink[];
   /** First-run wizard state; absent in old files means done. */
   setup?: { done: boolean; at?: string; mode?: 'wizard' | 'migration' | 'pack' };
   migration?: { from: string; at: string; file: string; txns: number; months: number; endBalance: Cents; warnings: string[] };
@@ -308,3 +314,45 @@ export interface ImportPreview {
   warnings: string[];
   alreadyImported: boolean;
 }
+
+// ---------------------------------------------------------------- online banking (FinTS)
+export interface BankLinkAccount {
+  key: string; // accountNumber/subAccountId
+  iban: string;
+  number: string;
+  subAccount?: string;
+  name: string;
+  holder: string;
+  /** GeldFlow account the bookings go to (sparkasse, volksbank …). */
+  account: string;
+  enabled: boolean;
+  balance?: Cents;
+  balanceAt?: string;
+}
+
+export interface BankLink {
+  id: string;
+  blz: string;
+  bankName: string;
+  url: string;
+  userId: string;
+  customerId?: string;
+  tanMethodId?: number;
+  tanMethodName?: string;
+  tanMediaName?: string;
+  /** Bank and user parameters (BPD/UPD, system id) from the last session. No secrets. */
+  bankingInfo?: unknown;
+  accounts: BankLinkAccount[];
+  createdAt: string;
+  lastFetch?: string;
+  lastError?: string;
+}
+
+export type FintsStep =
+  | { kind: 'busy'; text: string }
+  | { kind: 'tanMethod'; methods: { id: number; name: string; decoupled: boolean }[] }
+  | { kind: 'tanMedia'; media: string[] }
+  | { kind: 'tan'; challenge: string; decoupled: boolean; photo?: string; flicker?: string }
+  | { kind: 'accounts'; accounts: { key: string; iban: string; name: string; holder: string }[] }
+  | { kind: 'done'; message: string; added?: number; review?: number }
+  | { kind: 'error'; message: string };

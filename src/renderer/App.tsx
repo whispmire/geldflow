@@ -5,7 +5,8 @@ import { addMonths, todayISO } from '../shared/util';
 import { Icon, Logo } from './components/Icon';
 import { AskHost, PromptHost, Toasts } from './components/ui';
 import { TxnEditor } from './components/TxnEditor';
-import { ImportResults, LockScreen, Notices, Palette } from './components/Overlays';
+import { ImportResults, LockScreen, Notices, Palette, VaultScreen } from './components/Overlays';
+import { setLang } from '../shared/i18n';
 import { MonthGrid } from './pages/MonthGrid';
 import { Overview } from './pages/Overview';
 import { Transactions } from './pages/Transactions';
@@ -19,6 +20,7 @@ import { History } from './pages/History';
 import { Settings } from './pages/Settings';
 import { Onboarding } from './pages/Onboarding';
 import { gf, op, run, unread, useApp, type Page } from './state';
+import { t as tr } from '../shared/i18n';
 
 const NAV: [Page, string, string][] = [
   ['month', 'Месяц', 'grid'],
@@ -40,15 +42,19 @@ export function App() {
   const db = useApp((s) => s.db);
   const page = useApp((s) => s.page);
   const collapsed = useApp((s) => s.collapsed);
+  const vault = useApp((s) => s.vault);
   const [drag, setDrag] = useState(false);
   const dragDepth = useRef(0);
 
   // initial load + subscriptions to main-process events
   useEffect(() => {
-    gf().getDb().then((d: Db) => { useApp.setState({ db: d, locked: d.settings.pin === 'set' }); });
+    gf().getDb().then((d: Db | null) => {
+      if (d) { setLang(d.settings.lang); useApp.setState({ db: d, locked: d.settings.pin === 'set' }); }
+      else gf().vaultState().then((v: any) => { setLang(v?.lang); useApp.setState({ vault: true }); });
+    });
     gf().updateState().then((u: any) => useApp.setState({ update: u }));
     const offs = [
-      gf().onDb((d: Db) => useApp.setState({ db: d })),
+      gf().onDb((d: Db) => { setLang(d.settings.lang); useApp.setState({ db: d, vault: false }); }),
       gf().onNotice(() => { /* shown via db broadcast */ }),
       gf().onUpdate((u: any) => useApp.setState({ update: u })),
       gf().onImportResults((r: any[]) => handleResults(r)),
@@ -116,7 +122,7 @@ export function App() {
       e.preventDefault();
       dragDepth.current = 0; setDrag(false);
       const files = [...(e.dataTransfer?.files || [])].filter((f) => /\.(csv|pdf)$/i.test(f.name));
-      if (!files.length) { if (e.dataTransfer?.files.length) useApp.getState().toast('Поддерживаются CSV и PDF выписки', 'err'); return; }
+      if (!files.length) { if (e.dataTransfer?.files.length) useApp.getState().toast(tr('Поддерживаются CSV и PDF выписки'), 'err'); return; }
       const r = await run(gf().importFiles(files));
       if (r) handleResults(r as any[]);
     };
@@ -127,6 +133,7 @@ export function App() {
     return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
 
+  if (!db && vault) return <VaultScreen />;
   if (!db) return <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}><div className="row"><Logo /><b>GeldFlow</b><Icon name="refresh" className="spin muted" size={16} /></div></div>;
 
   if (db.setup && !db.setup.done) return <><Onboarding db={db} /><Toasts /><AskHost /><PromptHost /></>;
@@ -136,7 +143,7 @@ export function App() {
   const overdue = db.obligations.filter((o) => o.status === 'open' && o.due && o.due < todayISO()).length;
   const canUndo = db.history.some((h) => !h.undone && h.patches.length);
   const canRedo = db.history.some((h) => h.undone);
-  const badge = (p: Page) => (p === 'transactions' && review ? <span className="badge warn" title="На проверку">{review}</span> : p === 'obligations' && overdue ? <span className="badge warn">{overdue}</span> : null);
+  const badge = (p: Page) => (p === 'transactions' && review ? <span className="badge warn" title={tr('На проверку')}>{review}</span> : p === 'obligations' && overdue ? <span className="badge warn">{overdue}</span> : null);
 
   return (
     <div className={'app' + (collapsed ? ' collapsed' : '') + (db.settings.hideAmounts ? ' blur' : '')}>
@@ -144,34 +151,34 @@ export function App() {
         <div className="brand"><Logo /><b>GeldFlow</b><small>4</small></div>
         <nav className="nav">
           {NAV.map(([p, l, i]) => (
-            <button key={p} className={page === p || (p === 'transactions' && page === 'review') ? 'active' : ''} onClick={() => useApp.getState().go(p)} title={l}>
-              <Icon name={i} /><span>{l}</span>{badge(p)}
+            <button key={p} className={page === p || (p === 'transactions' && page === 'review') ? 'active' : ''} onClick={() => useApp.getState().go(p)} title={tr(l)}>
+              <Icon name={i} /><span>{tr(l)}</span>{badge(p)}
             </button>
           ))}
           <div className="nav-sep" />
           {NAV2.map(([p, l, i]) => (
-            <button key={p} className={page === p ? 'active' : ''} onClick={() => useApp.getState().go(p)} title={l}><Icon name={i} /><span>{l}</span></button>
+            <button key={p} className={page === p ? 'active' : ''} onClick={() => useApp.getState().go(p)} title={tr(l)}><Icon name={i} /><span>{tr(l)}</span></button>
           ))}
         </nav>
         <div className="side-foot nav">
-          {review > 0 && <button className={page === 'review' ? 'active' : ''} onClick={() => useApp.getState().go('review')} title="Проверка"><Icon name="alert" /><span>Проверить</span><span className="badge warn">{review}</span></button>}
-          <button onClick={toggleSidebar} title="Свернуть панель (Ctrl+B)"><Icon name="sidebar" /><span className="lbl">Свернуть</span></button>
+          {review > 0 && <button className={page === 'review' ? 'active' : ''} onClick={() => useApp.getState().go('review')} title={tr('Проверка')}><Icon name="alert" /><span>{tr('Проверить')}</span><span className="badge warn">{review}</span></button>}
+          <button onClick={toggleSidebar} title={tr('Свернуть панель (Ctrl+B)')}><Icon name="sidebar" /><span className="lbl">{tr('Свернуть')}</span></button>
         </div>
       </aside>
       <main className="main">
         <div className="titlebar">
           <button className="btn ghost sm" style={{ minWidth: 260, justifyContent: 'flex-start', color: 'var(--muted)', border: '1px solid var(--line)', background: 'var(--panel)' }} onClick={() => useApp.setState({ palette: true })}>
-            <Icon name="search" />Поиск<span className="grow" style={{ flex: 1 }} /><span className="kbd">Ctrl K</span>
+            <Icon name="search" />{tr('Поиск')}<span className="grow" style={{ flex: 1 }} /><span className="kbd">Ctrl K</span>
           </button>
           <div className="spacer" />
-          <button className="btn ghost icon sm" title="Отменить (Ctrl+Z)" disabled={!canUndo} onClick={() => op('undo')}><Icon name="undo" /></button>
-          <button className="btn ghost icon sm" title="Повторить (Ctrl+Y)" disabled={!canRedo} onClick={() => op('redo')}><Icon name="redo" /></button>
-          <button className="btn ghost icon sm" title={db.settings.hideAmounts ? 'Показать суммы' : 'Скрыть суммы'} onClick={() => op('updateSettings', { hideAmounts: !db.settings.hideAmounts })}><Icon name={db.settings.hideAmounts ? 'eye-off' : 'eye'} /></button>
-          <button className="btn ghost icon sm" title="Тема" onClick={() => op('updateSettings', { theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' })}><Icon name={document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'} /></button>
-          <button className="btn ghost icon sm notice-btn" title="Уведомления" style={{ position: 'relative' }} onClick={() => useApp.setState({ notices: !useApp.getState().notices })}>
+          <button className="btn ghost icon sm" title={tr('Отменить (Ctrl+Z)')} disabled={!canUndo} onClick={() => op('undo')}><Icon name="undo" /></button>
+          <button className="btn ghost icon sm" title={tr('Повторить (Ctrl+Y)')} disabled={!canRedo} onClick={() => op('redo')}><Icon name="redo" /></button>
+          <button className="btn ghost icon sm" title={db.settings.hideAmounts ? tr('Показать суммы') : tr('Скрыть суммы')} onClick={() => op('updateSettings', { hideAmounts: !db.settings.hideAmounts })}><Icon name={db.settings.hideAmounts ? 'eye-off' : 'eye'} /></button>
+          <button className="btn ghost icon sm" title={tr('Тема')} onClick={() => op('updateSettings', { theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' })}><Icon name={document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'} /></button>
+          <button className="btn ghost icon sm notice-btn" title={tr('Уведомления')} style={{ position: 'relative' }} onClick={() => useApp.setState({ notices: !useApp.getState().notices })}>
             <Icon name="bell" />{notes > 0 && <span className="badge" style={{ position: 'absolute', top: -4, right: -6, transform: 'scale(.85)' }}>{notes}</span>}
           </button>
-          {hasPin && <button className="btn ghost icon sm" title="Заблокировать" onClick={() => useApp.setState({ locked: true })}><Icon name="lock" /></button>}
+          {hasPin && <button className="btn ghost icon sm" title={tr('Заблокировать')} onClick={() => useApp.setState({ locked: true })}><Icon name="lock" /></button>}
         </div>
         <PageView db={db} page={page} />
       </main>
@@ -183,7 +190,7 @@ export function App() {
       <PromptHost />
       <Toasts />
       <LockScreen />
-      {drag && <div className="dropzone-global"><div><Icon name="upload" size={22} /> Отпустите, чтобы импортировать выписки</div></div>}
+      {drag && <div className="dropzone-global"><div><Icon name="upload" size={22} />{' '}{tr('Отпустите, чтобы импортировать выписки')}</div></div>}
     </div>
   );
 }

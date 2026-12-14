@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <BkToCstmrAcctRpt>
+    <GrpHdr><MsgId>TEST-052</MsgId><CreDtTm>2026-12-01T08:00:00</CreDtTm></GrpHdr>
+    <Rpt>
+      <Id>R1</Id>
+      <Acct><Id><IBAN>DE44 6225 0030 0000 1234 56</IBAN></Id></Acct>
+      <Ntry>
+        <Amt Ccy="EUR">7,50</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>PDNG</Cd></Sts>
+        <BookgDt><DtTm>2026-12-01T09:15:00</DtTm></BookgDt>
+        <NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Baeckerei Sonne</Nm></Cdtr></RltdPties></TxDtls></NtryDtls>
+      </Ntry>
+    </Rpt>
+  </BkToCstmrAcctRpt>
+</Document>

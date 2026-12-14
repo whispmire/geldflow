@@ -1,4 +1,5 @@
 import type { Cents, ISODate, MonthKey } from './types';
+import { t as tr, tp, getLang, locale } from './i18n';
 
 // ---------- ids & hashing ----------
 export function uid(prefix = ''): string {
@@ -21,8 +22,10 @@ export function hash(s: string): string {
 export const nowIso = () => new Date().toISOString();
 
 // ---------- money ----------
-const nf = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const nf0 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const nfCache: Record<string, [Intl.NumberFormat, Intl.NumberFormat]> = {};
+const fmts = () => (nfCache[locale()] ??= [new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 })]);
+const nf = { format: (n: number) => fmts()[0].format(n) };
+const nf0 = { format: (n: number) => fmts()[1].format(n) };
 
 export function money(c: Cents, opts: { sign?: boolean; cur?: boolean; round?: boolean } = {}): string {
   const { sign = false, cur = true, round = false } = opts;
@@ -36,8 +39,8 @@ export function money(c: Cents, opts: { sign?: boolean; cur?: boolean; round?: b
 export function moneyShort(c: Cents): string {
   const a = Math.abs(c) / 100;
   const pre = c < 0 ? '−' : '';
-  if (a >= 10000) return pre + nf0.format(Math.round(a / 1000)) + ' тыс. €';
-  if (a >= 1000) return pre + (a / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' тыс. €';
+  if (a >= 10000) return pre + nf0.format(Math.round(a / 1000)) + tr(' тыс. €');
+  if (a >= 1000) return pre + (a / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }) + tr(' тыс. €');
   return pre + nf0.format(Math.round(a)) + ' €';
 }
 
@@ -128,17 +131,26 @@ export function parseDate(s: string, us = false, fallbackYear?: number): ISODate
   return isValidISO(iso) && +y >= 1990 && +y < 2100 ? iso : '';
 }
 
-export const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-export const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-export const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTHS_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 export const MONTHS_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-export const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SHORT = {
+  ru: ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+  de: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+const WD = { ru: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], de: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] };
 
-export const monthLabel = (m: MonthKey) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
-export const monthShort = (m: MonthKey) => `${MONTHS_SHORT[+m.slice(5, 7) - 1]} ${m.slice(2, 4)}`;
-export const dateRu = (d: ISODate) => (d ? `${+d.slice(8, 10)} ${MONTHS_GEN[+d.slice(5, 7) - 1]}` : '');
+/** Month names in the interface language (January = index 0). */
+export const monthNames = () => ({ ru: MONTHS_RU, de: MONTHS_DE, en: MONTHS_EN })[getLang()];
+export const monthShortNames = () => SHORT[getLang()];
+
+export const monthLabel = (m: MonthKey) => `${monthNames()[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+export const monthShort = (m: MonthKey) => `${monthShortNames()[+m.slice(5, 7) - 1]} ${m.slice(2, 4)}`;
+/** "5 марта" / "5. März" / "5 March" */
+export const dateRu = (d: ISODate) => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString(locale(), { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '');
 export const dateDe = (d: ISODate) => (d ? d.split('-').reverse().join('.') : '');
-export const weekday = (d: ISODate) => WEEKDAYS[new Date(d + 'T12:00:00Z').getUTCDay()];
+export const weekday = (d: ISODate) => WD[getLang()][new Date(d + 'T12:00:00Z').getUTCDay()];
 export const isWeekend = (d: ISODate) => { const w = new Date(d + 'T12:00:00Z').getUTCDay(); return w === 0 || w === 6; };
 
 export function monthRange(from: MonthKey, to: MonthKey): MonthKey[] {
@@ -182,11 +194,7 @@ export function median(a: number[]): number {
 }
 
 export function plural(n: number, one: string, few: string, many: string): string {
-  const a = Math.abs(n) % 100, b = a % 10;
-  if (a > 10 && a < 20) return many;
-  if (b > 1 && b < 5) return few;
-  if (b === 1) return one;
-  return many;
+  return tp(n, one, few, many);
 }
 
 export function escapeRegex(s: string) {

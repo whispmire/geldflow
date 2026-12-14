@@ -1,6 +1,7 @@
 import type { Db, OwnerId, RawRow, Rule, Txn } from './types';
 import { UNKNOWN } from './types';
 import { clean, prettyPayee, squash, uid, words, nowIso, escapeRegex } from './util';
+import { t as tr } from './i18n';
 
 const reCache = new Map<string, RegExp | null>();
 
@@ -120,26 +121,26 @@ export function classify(db: Db, x: MatchInput): Classification {
   const pretty = payee || prettyPayee(x.payee || x.memo);
   const vote = historyVote(db, pretty, Math.sign(x.amount));
   if (vote) {
-    if (vote.category && catConf < 0.97) { category = vote.category; catConf = 0.93; why.unshift(`как ${vote.n} раз раньше`); }
+    if (vote.category && catConf < 0.97) { category = vote.category; catConf = 0.93; why.unshift(tr('как {n} раз раньше', { n: vote.n })); }
     if (vote.owner && ownConf < 0.97) { owner = vote.owner; ownConf = Math.max(ownConf, 0.93); }
   }
 
   let review: string | undefined;
   if (!category) {
     if (x.amount > 0) {
-      if (INCOME_RE.test(text)) { category = 'income'; catConf = 0.9; why.push('доход'); }
-      else if (refund) { category = 'personal'; catConf = 0.6; review = 'Возврат — проверьте категорию'; }
-      else { category = 'income'; catConf = 0.55; review = 'Доход или возврат?'; }
+      if (INCOME_RE.test(text)) { category = 'income'; catConf = 0.9; why.push(tr('доход')); }
+      else if (refund) { category = 'personal'; catConf = 0.6; review = tr('Возврат — проверьте категорию'); }
+      else { category = 'income'; catConf = 0.55; review = tr('Доход или возврат?'); }
     } else {
-      category = 'personal'; catConf = 0.35; review = 'Проверьте категорию';
+      category = 'personal'; catConf = 0.35; review = tr('Проверьте категорию');
     }
   }
   // a one-person household: everything not marked otherwise is theirs
   if (!owner && db.people.length === 1) { owner = db.people[0].id; ownConf = 0.95; }
   if (!owner) { owner = UNKNOWN; ownConf = 0.3; }
-  if (owner === UNKNOWN && !review && x.amount < 0) review = 'Чей расход?';
+  if (owner === UNKNOWN && !review && x.amount < 0) review = tr('Чей расход?');
   const confidence = Math.min(catConf, x.amount < 0 ? ownConf : 1);
-  return { category, owner, payee: pretty, confidence, why: why.join(' · ') || 'нет точного признака', exclude, review, ruleIds };
+  return { category, owner, payee: pretty, confidence, why: why.join(' · ') || tr('нет точного признака'), exclude, review, ruleIds };
 }
 
 export function inputOf(t: Txn | RawRow): MatchInput {
@@ -175,15 +176,15 @@ export function learnRule(db: Db, t: Txn, set: { category?: string; owner?: Owne
 
 export function describeRule(r: Rule, catName: (id: string) => string, ownerName: (id: string) => string): string {
   const cond: string[] = [];
-  if (r.pattern) cond.push(`текст «${r.pattern.replace(/^\/|\/[a-z]*$/g, '').replace(/\\b/g, '').slice(0, 60)}»`);
-  if (r.card) cond.push(`карта Debitk.${r.card}`);
-  if (r.account) cond.push(`счёт ${r.account}`);
-  if (r.sign) cond.push(r.sign === 'in' ? 'поступление' : 'списание');
-  if (r.amountMin != null || r.amountMax != null) cond.push(`сумма ${r.amountMin != null ? (r.amountMin / 100).toFixed(2) : '…'}–${r.amountMax != null ? (r.amountMax / 100).toFixed(2) : '…'} €`);
+  if (r.pattern) cond.push(tr('текст «{0}»', { '0': r.pattern.replace(/^\/|\/[a-z]*$/g, '').replace(/\\b/g, '').slice(0, 60) }));
+  if (r.card) cond.push(tr('карта Debitk.{card}', { card: r.card }));
+  if (r.account) cond.push(tr('счёт {account}', { account: r.account }));
+  if (r.sign) cond.push(r.sign === 'in' ? tr('поступление') : tr('списание'));
+  if (r.amountMin != null || r.amountMax != null) cond.push(tr('сумма {0}–{1} €', { '0': r.amountMin != null ? (r.amountMin / 100).toFixed(2) : '…', '1': r.amountMax != null ? (r.amountMax / 100).toFixed(2) : '…' }));
   const act: string[] = [];
   if (r.setCategory) act.push(catName(r.setCategory));
   if (r.setOwner) act.push(ownerName(r.setOwner));
-  if (r.setPayee) act.push(`название «${r.setPayee}»`);
-  if (r.exclude) act.push('не учитывать');
-  return `${cond.join(', ') || 'всегда'} → ${act.join(', ')}`;
+  if (r.setPayee) act.push(tr('название «{setPayee}»', { setPayee: r.setPayee }));
+  if (r.exclude) act.push(tr('не учитывать'));
+  return `${cond.join(', ') || tr('всегда')} → ${act.join(', ')}`;
 }

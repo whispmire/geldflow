@@ -34,6 +34,8 @@ interface State {
   palette: boolean;
   notices: boolean;
   locked: boolean;
+  /** The database file is encrypted and waits for its password. */
+  vault: boolean;
   filter: TxnFilter;
   update: { status: string; version?: string; progress?: number; error?: string };
   importResults: any[];
@@ -57,6 +59,7 @@ export const useApp = create<State>((set, get) => ({
   palette: false,
   notices: false,
   locked: false,
+  vault: false,
   filter: { q: '', month: 'all', category: '', owner: '', account: '', kind: 'all' },
   update: { status: 'idle' },
   importResults: [],

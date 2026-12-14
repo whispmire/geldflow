@@ -3,6 +3,7 @@ import { HALF } from './types';
 import { buildLedger, counts, parts, personShare, type LedgerIndex } from './ledger';
 import { monthSubscriptions, monthlyCost } from './subscriptions';
 import { addMonths, daysInMonth, groupBy, median, money, monthOf, prettyPayee, squash, todayISO } from './util';
+import { t as tr } from './i18n';
 
 export interface Filter {
   owner?: string; // person id → includes their share of 'half'
@@ -151,9 +152,9 @@ export function anomalies(db: Db, months: MonthKey[]): Anomaly[] {
     const others = (byPayee.get(squash(t.payee)) || []).filter((x) => x !== t).map((x) => -x.amount);
     const cats = (byCat.get(t.category) || []).filter((x) => x !== t).map((x) => -x.amount);
     const pm = median(others), cm = median(cats);
-    if (others.length >= 3 && a > pm * 2.5 && a - pm > 2000) out.push({ txn: t, reason: `в ${(a / pm).toFixed(1)} раза больше обычного у «${prettyPayee(t.payee)}» (обычно ${money(pm)})`, score: a / pm });
-    else if (cats.length >= 8 && a > cm * 6 && a > big) out.push({ txn: t, reason: `крупная покупка: обычно в этой категории ~${money(cm)}`, score: a / cm });
-    else if (a >= big * 2 && !others.length) out.push({ txn: t, reason: `крупный разовый расход`, score: a / big });
+    if (others.length >= 3 && a > pm * 2.5 && a - pm > 2000) out.push({ txn: t, reason: tr('в {0} раза больше обычного у «{1}» (обычно {2})', { '0': (a / pm).toFixed(1), '1': prettyPayee(t.payee), '2': money(pm) }), score: a / pm });
+    else if (cats.length >= 8 && a > cm * 6 && a > big) out.push({ txn: t, reason: tr('крупная покупка: обычно в этой категории ~{0}', { '0': money(cm) }), score: a / cm });
+    else if (a >= big * 2 && !others.length) out.push({ txn: t, reason: tr('крупный разовый расход'), score: a / big });
   }
   return out.sort((x, y) => y.score - x.score).slice(0, 12);
 }
@@ -210,9 +211,9 @@ export function recommendations(db: Db, today = todayISO()): Tip[] {
   const avgExpense = median(stats.map((s) => s.expense));
   if (avgIncome > 0) {
     const rate = (avgIncome - avgExpense) / avgIncome;
-    if (rate < 0) tips.push({ icon: 'alert', tone: 'warn', title: 'Расходы выше доходов', body: `За последние 3 месяца в среднем тратится на ${money(avgExpense - avgIncome)} больше, чем поступает. Начните с необязательных категорий.` });
-    else if (rate < 0.1) tips.push({ icon: 'piggy', tone: 'info', title: 'Небольшой запас', body: `Остаётся около ${Math.round(rate * 100)}% дохода. Цель — 10–20%: можно настроить автоматический перевод в копилку.` });
-    else tips.push({ icon: 'check', tone: 'good', title: 'Хороший запас', body: `В среднем остаётся ${Math.round(rate * 100)}% дохода (${money(avgIncome - avgExpense)} в месяц).` });
+    if (rate < 0) tips.push({ icon: 'alert', tone: 'warn', title: tr('Расходы выше доходов'), body: tr('За последние 3 месяца в среднем тратится на {0} больше, чем поступает. Начните с необязательных категорий.', { '0': money(avgExpense - avgIncome) }) });
+    else if (rate < 0.1) tips.push({ icon: 'piggy', tone: 'info', title: tr('Небольшой запас'), body: tr('Остаётся около {0}% дохода. Цель — 10–20%: можно настроить автоматический перевод в копилку.', { '0': Math.round(rate * 100) }) });
+    else tips.push({ icon: 'check', tone: 'good', title: tr('Хороший запас'), body: tr('В среднем остаётся {0}% дохода ({1} в месяц).', { '0': Math.round(rate * 100), '1': money(avgIncome - avgExpense) }) });
   }
   // growing categories
   const cur = monthStats(db, [month])[0];
@@ -221,29 +222,29 @@ export function recommendations(db: Db, today = todayISO()): Tip[] {
     const hist = median(stats.map((s) => s.byCat.get(c.id) || 0));
     const now = cur.byCat.get(c.id) || 0;
     if (hist > 3000 && dayFrac > 0.25 && now / dayFrac > hist * 1.4 && now > hist * 0.8) {
-      tips.push({ icon: 'trend', tone: 'warn', title: `«${c.name}» растут`, body: `Уже ${money(now)} при обычных ${money(hist)} за месяц. При таком темпе выйдет ~${money(Math.round(now / dayFrac))}.` });
+      tips.push({ icon: 'trend', tone: 'warn', title: tr('«{name}» растут', { name: c.name }), body: tr('Уже {0} при обычных {1} за месяц. При таком темпе выйдет ~{2}.', { '0': money(now), '1': money(hist), '2': money(Math.round(now / dayFrac)) }) });
     }
   }
   // subscriptions
   const subsMonth = db.subscriptions.filter((s) => s.active).reduce((a, s) => a + monthlyCost(s), 0);
-  if (avgIncome > 0 && subsMonth > avgIncome * 0.15) tips.push({ icon: 'repeat', tone: 'info', title: 'Много регулярных платежей', body: `Подписки и договоры — ${money(subsMonth)} в месяц (${Math.round((subsMonth / avgIncome) * 100)}% дохода). Проверьте, всеми ли вы пользуетесь.` });
+  if (avgIncome > 0 && subsMonth > avgIncome * 0.15) tips.push({ icon: 'repeat', tone: 'info', title: tr('Много регулярных платежей'), body: tr('Подписки и договоры — {0} в месяц ({1}% дохода). Проверьте, всеми ли вы пользуетесь.', { '0': money(subsMonth), '1': Math.round((subsMonth / avgIncome) * 100) }) });
   for (const s of db.subscriptions) {
     const h = s.history;
     if (h.length >= 2 && h[h.length - 1].amount > h[h.length - 2].amount && h[h.length - 1].date >= addMonths(month, -2)) {
-      tips.push({ icon: 'trend', tone: 'warn', title: `${s.name} подорожал`, body: `С ${money(h[h.length - 2].amount)} до ${money(h[h.length - 1].amount)}. Это ${money((h[h.length - 1].amount - h[h.length - 2].amount) * 12)} в год.` });
+      tips.push({ icon: 'trend', tone: 'warn', title: tr('{name} подорожал', { name: s.name }), body: tr('С {0} до {1}. Это {2} в год.', { '0': money(h[h.length - 2].amount), '1': money(h[h.length - 1].amount), '2': money((h[h.length - 1].amount - h[h.length - 2].amount) * 12) }) });
     }
   }
   // unknown owners
   const unknown = db.txns.filter((t) => t.owner === 'unknown' && t.amount < 0 && !t.excluded && t.date >= addMonths(month, -2) + '-01').length;
-  if (unknown >= 5) tips.push({ icon: 'users', tone: 'info', title: `${unknown} расходов без владельца`, body: 'Назначьте владельца один раз — GeldFlow запомнит магазин и будет делать это сам.' });
+  if (unknown >= 5) tips.push({ icon: 'users', tone: 'info', title: tr('{unknown} расходов без владельца', { unknown }), body: tr('Назначьте владельца один раз — GeldFlow запомнит магазин и будет делать это сам.') });
   // goals
   for (const g of db.goals) {
     if (g.deadline && g.saved < g.target) {
       const monthsLeft = Math.max(1, (+g.deadline.slice(0, 4) - +today.slice(0, 4)) * 12 + (+g.deadline.slice(5, 7) - +today.slice(5, 7)));
-      tips.push({ icon: 'target', tone: 'info', title: `Цель «${g.name}»`, body: `Чтобы успеть, откладывайте ${money(Math.ceil((g.target - g.saved) / monthsLeft))} в месяц.` });
+      tips.push({ icon: 'target', tone: 'info', title: tr('Цель «{name}»', { name: g.name }), body: tr('Чтобы успеть, откладывайте {0} в месяц.', { '0': money(Math.ceil((g.target - g.saved) / monthsLeft)) }) });
     }
   }
   const optional = median(stats.map((s) => s.optional));
-  if (optional > 0 && avgIncome > 0 && optional > avgIncome * 0.3) tips.push({ icon: 'bag', tone: 'info', title: 'Необязательные расходы', body: `В среднем ${money(optional)} в месяц уходит на необязательное. Сокращение на 15% даст ${money(Math.round(optional * 0.15 * 12))} в год.` });
+  if (optional > 0 && avgIncome > 0 && optional > avgIncome * 0.3) tips.push({ icon: 'bag', tone: 'info', title: tr('Необязательные расходы'), body: tr('В среднем {0} в месяц уходит на необязательное. Сокращение на 15% даст {1} в год.', { '0': money(optional), '1': money(Math.round(optional * 0.15 * 12)) }) });
   return tips.slice(0, 8);
 }

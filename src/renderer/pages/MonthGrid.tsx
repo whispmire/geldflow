@@ -7,6 +7,7 @@ import { daysInMonth, dateRu, isWeekend, money, monthLabel, pad, todayISO, weekd
 import { Icon } from '../components/Icon';
 import { Money, MonthSwitch, Owner, catOf, ownerInfo } from '../components/ui';
 import { gf, op, useApp } from '../state';
+import { t as tr } from '../../shared/i18n';
 
 interface Cell { total: number; txns: { t: Txn; amount: number; owner: string }[] }
 
@@ -110,7 +111,7 @@ export function MonthGrid({ db }: { db: Db }) {
     return () => window.removeEventListener('mousedown', h);
   }, [pop]);
 
-  if (!s) return <div className="page"><MonthSwitch month={month} onChange={setMonth} /><div className="empty">Нет данных за {monthLabel(month)}</div></div>;
+  if (!s) return <div className="page"><MonthSwitch month={month} onChange={setMonth} /><div className="empty">{tr('Нет данных за')}{' '}{monthLabel(month)}</div></div>;
   const change = s.end - s.start;
   const isCurrent = month === today.slice(0, 7);
 
@@ -119,24 +120,24 @@ export function MonthGrid({ db }: { db: Db }) {
       <div className="mg-top">
         <MonthSwitch month={month} onChange={setMonth} />
         <div className="mg-sum">
-          <div className="mg-pill"><div className="l">Начало</div><div className="v"><Money c={s.start} /></div></div>
-          <div className="mg-pill"><div className="l">Доходы</div><div className="v pos"><Money c={s.income} /></div></div>
-          <div className="mg-pill"><div className="l">Расходы</div><div className="v neg"><Money c={s.expense} /></div></div>
-          {s.savings !== 0 && <div className="mg-pill"><div className="l">В копилку</div><div className="v"><Money c={s.savings} /></div></div>}
-          <div className="mg-pill"><div className="l">Изменение</div><div className={'v ' + (change >= 0 ? 'pos' : 'neg')}><Money c={change} sign /></div></div>
-          <div className="mg-pill hero"><div className="l">{isCurrent ? 'Сейчас' : 'Конец месяца'}</div><div className="v"><Money c={isCurrent ? bal[+today.slice(8) - 1] ?? s.end : s.end} /></div></div>
+          <div className="mg-pill"><div className="l">{tr('Начало')}</div><div className="v"><Money c={s.start} /></div></div>
+          <div className="mg-pill"><div className="l">{tr('Доходы')}</div><div className="v pos"><Money c={s.income} /></div></div>
+          <div className="mg-pill"><div className="l">{tr('Расходы')}</div><div className="v neg"><Money c={s.expense} /></div></div>
+          {s.savings !== 0 && <div className="mg-pill"><div className="l">{tr('В копилку')}</div><div className="v"><Money c={s.savings} /></div></div>}
+          <div className="mg-pill"><div className="l">{tr('Изменение')}</div><div className={'v ' + (change >= 0 ? 'pos' : 'neg')}><Money c={change} sign /></div></div>
+          <div className="mg-pill hero"><div className="l">{isCurrent ? tr('Сейчас') : tr('Конец месяца')}</div><div className="v"><Money c={isCurrent ? bal[+today.slice(8) - 1] ?? s.end : s.end} /></div></div>
         </div>
         <div className="row" style={{ gap: 4 }}>
-          <button className={'btn sm ' + (hideEmpty ? 'primary' : 'ghost')} title="Скрыть пустые категории" onClick={() => setHideEmpty(!hideEmpty)}><Icon name="filter" /></button>
-          <button className={'btn sm ' + (compact ? 'primary' : 'ghost')} title="Компактный режим" onClick={() => useApp.setState({ compact: !compact })}><Icon name="minimize" /></button>
-          <button className="btn sm ghost" title="Полный экран (F11)" onClick={() => gf().toggleFullscreen()}><Icon name="maximize" /></button>
-          <button className="btn sm primary" onClick={() => useApp.setState({ newTxn: { date: isCurrent ? today : `${month}-01` } })}><Icon name="plus" />Операция</button>
+          <button className={'btn sm ' + (hideEmpty ? 'primary' : 'ghost')} title={tr('Скрыть пустые категории')} onClick={() => setHideEmpty(!hideEmpty)}><Icon name="filter" /></button>
+          <button className={'btn sm ' + (compact ? 'primary' : 'ghost')} title={tr('Компактный режим')} onClick={() => useApp.setState({ compact: !compact })}><Icon name="minimize" /></button>
+          <button className="btn sm ghost" title={tr('Полный экран (F11)')} onClick={() => gf().toggleFullscreen()}><Icon name="maximize" /></button>
+          <button className="btn sm primary" onClick={() => useApp.setState({ newTxn: { date: isCurrent ? today : `${month}-01` } })}><Icon name="plus" />{tr('Операция')}</button>
         </div>
       </div>
       {!compact && subs.length > 0 && (
         <div className="subs-strip">
           {subs.map((x) => (
-            <div key={x.sub.id} className={'sub-chip ' + x.state} title={`${x.sub.name}: ${x.state === 'paid' ? 'оплачено ' + dateRu(x.due) : x.state === 'upcoming' ? 'ожидается ' + dateRu(x.due) : x.state === 'overdue' ? 'не найдено списание (ожидалось ' + dateRu(x.due) + ')' : 'не в этом месяце'}${x.increase ? ' · подорожание +' + money(x.increase) : ''}`}
+            <div key={x.sub.id} className={'sub-chip ' + x.state} title={`${x.sub.name}: ${x.state === 'paid' ? tr('оплачено ') + dateRu(x.due) : x.state === 'upcoming' ? tr('ожидается ') + dateRu(x.due) : x.state === 'overdue' ? tr('не найдено списание (ожидалось ') + dateRu(x.due) + ')' : tr('не в этом месяце')}${x.increase ? tr(' · подорожание +') + money(x.increase) : ''}`}
               onClick={() => (x.paid ? useApp.setState({ editTxn: x.paid.id }) : useApp.getState().go('subscriptions'))}>
               <span className="st"><Icon name={x.state === 'paid' ? 'check' : x.state === 'overdue' ? 'alert' : 'clock'} /></span>
               <b>{x.sub.name}</b>
@@ -152,10 +153,10 @@ export function MonthGrid({ db }: { db: Db }) {
         <table className="mg">
           <thead>
             <tr>
-              <th className="day">День</th>
+              <th className="day">{tr('День')}</th>
               {usedCats.map((c) => <th key={c.id} title={c.name}><div className="ch"><i style={{ background: c.color }} />{c.short}</div></th>)}
-              <th>За день</th>
-              <th>Остаток</th>
+              <th>{tr('За день')}</th>
+              <th>{tr('Остаток')}</th>
             </tr>
           </thead>
           <tbody>
@@ -195,7 +196,7 @@ export function MonthGrid({ db }: { db: Db }) {
           </tbody>
           <tfoot>
             <tr>
-              <td className="day">Итого</td>
+              <td className="day">{tr('Итого')}</td>
               {usedCats.map((c) => { const v = s.byCategory.get(c.id) || 0; return <td key={c.id} className={c.kind === 'income' ? 'pos' : ''}><span className="amt">{v ? money(c.kind === 'income' ? v : -v, { cur: false }) : '—'}</span></td>; })}
               <td className={change >= 0 ? 'pos' : 'neg'}><span className="amt">{money(change, { sign: true, cur: false })}</span></td>
               <td><span className="amt">{money(s.end, { cur: false })}</span></td>
@@ -203,7 +204,7 @@ export function MonthGrid({ db }: { db: Db }) {
           </tfoot>
         </table>
       </div>
-      {!compact && <div className="mg-hint"><span>Клик — операции в ячейке</span><span>Двойной клик или цифра — быстро добавить сумму</span><span>Стрелки / Tab — перемещение</span><span><span className="kbd">Alt</span>+<span className="kbd">←</span>/<span className="kbd">→</span> — месяц</span></div>}
+      {!compact && <div className="mg-hint"><span>{tr('Клик — операции в ячейке')}</span><span>{tr('Двойной клик или цифра — быстро добавить сумму')}</span><span>{tr('Стрелки / Tab — перемещение')}</span><span><span className="kbd">Alt</span>+<span className="kbd">←</span>/<span className="kbd">→</span>{' '}{tr('— месяц')}</span></div>}
       {pop && <CellPopover db={db} cell={cellOf(pop.d, pop.c)} date={dateOf(pop.d)} catId={usedCats[pop.c].id} x={pop.x} y={pop.y} onAdd={() => { setPop(null); setEdit({ d: pop.d, c: pop.c, text: '' }); }} />}
     </div>
   );
@@ -213,12 +214,12 @@ function CellPopover({ db, cell, date, catId, x, y, onAdd }: { db: Db; cell?: Ce
   const cat = catOf(db, catId);
   return (
     <div className="popover" style={{ left: x, top: y }}>
-      <h4><span className="chip"><span className="dot" style={{ background: cat.color }} />{cat.name}</span><span className="muted">{dateRu(date)}</span><div className="grow" /><button className="btn sm ghost" onClick={onAdd}><Icon name="plus" />Добавить</button></h4>
+      <h4><span className="chip"><span className="dot" style={{ background: cat.color }} />{cat.name}</span><span className="muted">{dateRu(date)}</span><div className="grow" /><button className="btn sm ghost" onClick={onAdd}><Icon name="plus" />{tr('Добавить')}</button></h4>
       {cell?.txns.map(({ t, amount, owner }, i) => (
         <div key={t.id + i} className="li click" onClick={() => useApp.setState({ editTxn: t.id })}>
           <Owner db={db} id={owner} title={ownerInfo(db, owner).name} />
           <div className="grow" style={{ minWidth: 0 }}>
-            <div className="t">{t.payee || '—'}{t.splits?.length ? <span className="chip" style={{ marginLeft: 6 }}>часть</span> : null}</div>
+            <div className="t">{t.payee || '—'}{t.splits?.length ? <span className="chip" style={{ marginLeft: 6 }}>{tr('часть')}</span> : null}</div>
             <div className="s">{db.accounts.find((a) => a.id === t.account)?.name}{t.memo ? ' · ' + t.memo : ''}{t.note ? ' · ' + t.note : ''}</div>
           </div>
           <span className={'r money ' + (amount > 0 ? 'pos' : '')}>{money(amount)}</span>

@@ -6,6 +6,7 @@ import { Change } from './ops';
 import { accountFor, PERSON_COLORS } from './defaults';
 import { classify, inputOf, ruleMatches } from './rules';
 import { escapeRegex, monthOf, nowIso, squash, todayISO, uid, words } from './util';
+import { t as tr } from './i18n';
 
 // ---------------------------------------------------------------- people
 
@@ -43,7 +44,7 @@ export function finishSetup(db: Db) {
 export function setupHousehold(db: Db, input: SetupInput) {
   const ch = new Change(db);
   const names = input.people.map((p) => p.name.trim()).filter(Boolean).slice(0, 6);
-  if (!names.length) throw new Error('Укажите хотя бы одно имя');
+  if (!names.length) throw new Error(tr('Укажите хотя бы одно имя'));
   const people: Person[] = [];
   for (const [i, name] of names.entries()) {
     const id = personId(name, [...db.people.map((p) => p.id), ...people.map((p) => p.id)]);
@@ -57,7 +58,7 @@ export function setupHousehold(db: Db, input: SetupInput) {
     if (owner) ch.put('rules', accountRule('paypal', owner, people));
   }
   // with a single person classify() gives them everything not marked otherwise
-  const entry = ch.commit('setup', `настройка: ${names.join(', ')}`);
+  const entry = ch.commit('setup', tr('настройка: {0}', { '0': names.join(', ') }));
   // the wizard continues (statements, cards, balance); finishSetup() closes it
   db.setup = { done: !!input.finish, at: nowIso(), mode: 'wizard' };
   if (input.balanceNow != null) setBalanceNow(db, input.balanceNow);
@@ -66,18 +67,18 @@ export function setupHousehold(db: Db, input: SetupInput) {
 }
 
 function accountRule(account: string, owner: OwnerId, people: Person[]): Rule {
-  const who = people.find((p) => p.id === owner)?.name || (owner === SHARED ? 'общие' : owner);
-  return { id: 'hh-account-' + account, name: `Счёт ${accountFor(account).name} — ${who}`, enabled: true, field: 'any', pattern: '', account, setOwner: owner, origin: 'user', priority: 750, createdAt: nowIso() };
+  const who = people.find((p) => p.id === owner)?.name || (owner === SHARED ? tr('общие') : owner);
+  return { id: 'hh-account-' + account, name: tr('Счёт {name} — {who}', { name: accountFor(account).name, who }), enabled: true, field: 'any', pattern: '', account, setOwner: owner, origin: 'user', priority: 750, createdAt: nowIso() };
 }
 
 /** Add a person later (Settings). */
 export function addPerson(db: Db, name: string, color?: string) {
-  if (!name.trim()) throw new Error('Укажите имя');
+  if (!name.trim()) throw new Error(tr('Укажите имя'));
   const ch = new Change(db);
   const id = personId(name, db.people.map((p) => p.id));
   const p: Person = { id, name: name.trim(), short: initials(name, db.people.map((x) => x.short)), color: color || PERSON_COLORS[db.people.length % PERSON_COLORS.length] };
   ch.put('people', p);
-  ch.commit('person.add', `участник «${p.name}»`);
+  ch.commit('person.add', tr('участник «{name}»', { name: p.name }));
   return p;
 }
 
@@ -94,7 +95,7 @@ export function removePerson(db: Db, id: string) {
   for (const r of db.rules) if (r.setOwner === id) ch.remove('rules', r.id);
   for (const s of db.subscriptions) if (s.owner === id) ch.put('subscriptions', { ...s, owner: UNKNOWN });
   ch.remove('people', id);
-  return ch.commit('person.remove', `участник «${p.name}» удалён`);
+  return ch.commit('person.remove', tr('участник «{name}» удалён', { name: p.name }));
 }
 
 // ---------------------------------------------------------------- cards
@@ -125,15 +126,15 @@ export function unassignedCards(db: Db): CardInfo[] {
 export function assignCard(db: Db, card: string, owner: OwnerId, account?: string) {
   const ch = new Change(db);
   const id = 'hh-card-' + (account ? account + '-' : '') + card;
-  const who = db.people.find((p) => p.id === owner)?.name || (owner === SHARED ? 'общая' : owner);
-  ch.put('rules', { id, name: `Карта …${card} — ${who}`, enabled: true, field: 'any', pattern: '', card, account, setOwner: owner, origin: 'user', priority: 900, createdAt: nowIso() } as Rule);
+  const who = db.people.find((p) => p.id === owner)?.name || (owner === SHARED ? tr('общая') : owner);
+  ch.put('rules', { id, name: tr('Карта …{card} — {who}', { card, who }), enabled: true, field: 'any', pattern: '', card, account, setOwner: owner, origin: 'user', priority: 900, createdAt: nowIso() } as Rule);
   let changed = 0;
   for (const t of db.txns) {
     if (t.card !== card || (account && t.account !== account) || t.locked?.owner || t.owner === owner || t.splits?.length) continue;
-    ch.put('txns', { ...t, owner, why: `карта …${card}`, updatedAt: nowIso() });
+    ch.put('txns', { ...t, owner, why: tr('карта …{card}', { card }), updatedAt: nowIso() });
     changed++;
   }
-  return { entry: ch.commit('card.assign', `карта …${card} → ${who}: изменено ${changed}`), changed };
+  return { entry: ch.commit('card.assign', tr('карта …{card} → {who}: изменено {changed}', { card, who, changed })), changed };
 }
 
 // ---------------------------------------------------------------- balance
@@ -190,7 +191,7 @@ export function learnFromHistory(db: Db, opts: { minCount?: number; share?: numb
     ch.put('rules', { id, name: list[0].payee.slice(0, 60), enabled: true, field: 'any', pattern: '/\\b' + escapeRegex(payeeKey) + '\\b/', sign, setOwner, setCategory, origin: 'learned', priority: 1000, createdAt: nowIso() } as Rule);
     created++;
   }
-  return { entry: ch.commit('rules.learn', `выучено по истории правил: ${created}`), created };
+  return { entry: ch.commit('rules.learn', tr('выучено по истории правил: {created}', { created })), created };
 }
 
 /** After setup: give unassigned operations an owner from the (new) rules. */
@@ -202,7 +203,7 @@ export function reclassifyOwners(db: Db) {
     const c = classify({ ...db, txns: [] }, inputOf(t));
     if (c.owner !== t.owner) { ch.put('txns', { ...t, owner: c.owner, why: c.why, updatedAt: nowIso() }); n++; }
   }
-  ch.commit('owners', `владельцы определены: ${n}`);
+  ch.commit('owners', tr('владельцы определены: {n}', { n }));
   return n;
 }
 
@@ -236,10 +237,10 @@ export function exportPack(db: Db): HouseholdPack {
 
 export function parsePack(text: string): HouseholdPack {
   let p: any;
-  try { p = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error('Файл не является набором правил GeldFlow'); }
-  if (p?.format !== 'geldflow-household' || !Array.isArray(p.rules) || !Array.isArray(p.people)) throw new Error('Файл не является набором правил GeldFlow');
-  for (const r of p.rules) if (typeof r?.id !== 'string' || typeof r?.name !== 'string') throw new Error('Повреждённое правило в наборе');
-  for (const x of p.people) if (typeof x?.id !== 'string' || typeof x?.name !== 'string') throw new Error('Повреждённый участник в наборе');
+  try { p = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw new Error(tr('Файл не является набором правил GeldFlow')); }
+  if (p?.format !== 'geldflow-household' || !Array.isArray(p.rules) || !Array.isArray(p.people)) throw new Error(tr('Файл не является набором правил GeldFlow'));
+  for (const r of p.rules) if (typeof r?.id !== 'string' || typeof r?.name !== 'string') throw new Error(tr('Повреждённое правило в наборе'));
+  for (const x of p.people) if (typeof x?.id !== 'string' || typeof x?.name !== 'string') throw new Error(tr('Повреждённый участник в наборе'));
   return p as HouseholdPack;
 }
 
@@ -264,7 +265,7 @@ export function applyPack(db: Db, pack: HouseholdPack) {
       subs++;
     }
   }
-  const entry = ch.commit('pack', `набор правил: ${pack.people.length} чел., ${pack.rules.length} правил`);
+  const entry = ch.commit('pack', tr('набор правил: {length} чел., {length1} правил', { length: pack.people.length, length1: pack.rules.length }));
   if (pack.people.length) db.setup = { done: true, at: nowIso(), mode: db.setup?.mode || 'pack' };
   if (db.txns.length) reclassifyOwners(db);
   return { entry, people: pack.people.length, rules: pack.rules.length, subscriptions: subs };

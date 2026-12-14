@@ -1,6 +1,7 @@
 import type { ImportKind, RawRow } from '../../shared/types';
 import { clean, hash, parseCents, parseDate } from '../../shared/util';
 import { decodeText, findHeader, getter, headKey, parseCsv } from './csv';
+import { t } from '../../shared/i18n';
 
 export interface ParseResult {
   kind: ImportKind;
@@ -27,7 +28,7 @@ export function parseStatementFile(name: string, buf: Uint8Array): ParseResult {
   if (ppHead >= 0 && rows[ppHead].some((c) => /transaktionscode|transactionid|brutto|gross/.test(headKey(c)))) return parsePayPal(rows, ppHead, name);
   const gh = findHeader(rows, GENERIC_HEADS);
   if (gh >= 0) return parseBankCsv(rows, gh, name, text);
-  throw new Error('Не удалось распознать формат CSV. Скачайте в онлайн-банкинге выписку «CSV» (Umsätze → Export) — подходят Sparkasse, Volksbank, DKB, ING, N26, Commerzbank, comdirect, Deutsche Bank, Postbank, Revolut, PayPal и большинство других.');
+  throw new Error(t('Не удалось распознать формат CSV. Скачайте в онлайн-банкинге выписку «CSV» (Umsätze → Export) — подходят Sparkasse, Volksbank, DKB, ING, N26, Commerzbank, comdirect, Deutsche Bank, Postbank, Revolut, PayPal и большинство других.'));
 }
 
 /** Sparkasse CSV-CAMT / MT940: "Auftragskonto" + "Beguenstigter/Zahlungspflichtiger". */
@@ -71,7 +72,7 @@ function parsePayPal(all: string[][], h: number, file: string): ParseResult {
     const g = getter(head, r);
     const date = parseDate(g('datum', 'date'), us);
     const amount = parseCents(g('brutto', 'gross', 'betrag', 'amount')) ?? parseCents(g('netto', 'net'));
-    if (!date || amount == null) { if (r.join('').trim()) warnings.push(`Строка ${i + 1}: не распознаны дата или сумма`); continue; }
+    if (!date || amount == null) { if (r.join('').trim()) warnings.push(t('Строка {0}: не распознаны дата или сумма', { '0': i + 1 })); continue; }
     const name = clean(g('name', 'empfangername', 'recipient'));
     const typeText = clean(g('typ', 'type', 'beschreibung', 'description'));
     const status = clean(g('status'));
@@ -95,13 +96,13 @@ function parsePayPal(all: string[][], h: number, file: string): ParseResult {
   const out: RawRow[] = [];
   for (const x of list) {
     const row: RawRow = { date: x.date, amount: x.amount, payee: x.payee, memo: x.memo, type: x.type, account: 'paypal', extId: x.extId, relatedId: x.relatedId, currency: x.cur, line: x.line };
-    if (CANCELLED.test(x.status)) row.skip = 'Отменено или не проведено';
-    else if (PP_CREDIT.test(x.typeText) && x.amount > 0) row.skip = 'Финансирование PayPal «Später bezahlen»';
-    else if (PP_SERVICE.test(x.typeText)) row.skip = 'Служебное движение PayPal (пополнение / списание с банка)';
+    if (CANCELLED.test(x.status)) row.skip = t('Отменено или не проведено');
+    else if (PP_CREDIT.test(x.typeText) && x.amount > 0) row.skip = t('Финансирование PayPal «Später bezahlen»');
+    else if (PP_SERVICE.test(x.typeText)) row.skip = t('Служебное движение PayPal (пополнение / списание с банка)');
     else if (x.cur !== 'EUR') {
       const eur = conv.get(x.code);
       if (eur != null) { row.amount = eur; row.memo += ` · ${(x.amount / 100).toFixed(2)} ${x.cur}`; row.currency = 'EUR'; }
-      else row.skip = `Валюта ${x.cur} без пересчёта в EUR`;
+      else row.skip = t('Валюта {cur} без пересчёта в EUR', { cur: x.cur });
     }
     if (!row.skip && PENDING.test(x.status)) row.pending = true;
     if (!row.skip && x.amount < 0 && (creditFunded.has(x.code) || PP_CREDIT.test(x.typeText))) row.payLater = true;
@@ -126,7 +127,7 @@ function parseSparkasse(all: string[][], h: number, file: string): ParseResult {
     const date = parseDate(g('buchungstag', 'buchungsdatum', 'valutadatum'));
     let amount = parseCents(g('betrag', 'umsatz', 'betrageur'));
     if (amount == null && (g('soll') || g('haben'))) amount = g('soll') ? -Math.abs(parseCents(g('soll')) ?? 0) : parseCents(g('haben'));
-    if (!date || amount == null || amount === 0) { if (r.join('').trim()) warnings.push(`Строка ${i + 1}: не распознаны дата или сумма`); continue; }
+    if (!date || amount == null || amount === 0) { if (r.join('').trim()) warnings.push(t('Строка {0}: не распознаны дата или сумма', { '0': i + 1 })); continue; }
     const text = clean(g('buchungstext'));
     const purpose = clean(g('verwendungszweck'));
     const party = clean(g('beguenstigterzahlungspflichtiger', 'begunstigterzahlungspflichtiger', 'empfanger', 'auftraggeber', 'name'));
@@ -141,9 +142,9 @@ function parseSparkasse(all: string[][], h: number, file: string): ParseResult {
       date, amount, payee: party || text || purpose.slice(0, 60) || 'Sparkasse', memo: clean([text, purpose].filter(Boolean).join(' · ')),
       type: text, account: 'sparkasse', extId: id, card, currency: cur, line: i + 1,
     };
-    if (cur !== 'EUR') row.skip = `Валюта ${cur}`;
+    if (cur !== 'EUR') row.skip = t('Валюта {cur}', { cur });
     if (/vorgemerkt|nicht gebucht/i.test(info)) row.pending = true;
-    if (/storno|abgelehnt/i.test(info)) row.skip = 'Сторно';
+    if (/storno|abgelehnt/i.test(info)) row.skip = t('Сторно');
     out.push(row);
   }
   return { kind: 'sparkasse-csv', rows: out, warnings };
@@ -177,7 +178,7 @@ function parseBankCsv(all: string[][], h: number, file: string, text: string): P
     if (amount != null && /^(s|soll|debit|d)$/i.test(g('sollhaben', 'sh', 'creditdebit', 'debitcredit')) && amount > 0) amount = -amount;
     if (amount != null && bank === 'revolut') amount -= Math.abs(money(g('fee')) || 0);
     if (!date || amount == null || amount === 0) {
-      if (r.join('').trim() && !/kontostand|saldo|summe|alter|neuer/i.test(r.join(' '))) warnings.push(`Строка ${i + 1}: пропущена (нет даты или суммы)`);
+      if (r.join('').trim() && !/kontostand|saldo|summe|alter|neuer/i.test(r.join(' '))) warnings.push(t('Строка {0}: пропущена (нет даты или суммы)', { '0': i + 1 }));
       continue;
     }
     const outgoing = amount < 0;
@@ -207,17 +208,17 @@ function parseBankCsv(all: string[][], h: number, file: string, text: string): P
       date, amount, payee: payee.slice(0, 120), memo: clean([typeText, purpose].filter(Boolean).join(' · ')), type: typeText,
       account: bank, extId: id, card: cardOf(purpose + ' ' + typeText), currency: cur.length === 3 ? cur : 'EUR', line: i + 1,
     };
-    if (row.currency !== 'EUR' && bank !== 'n26') row.skip = `Валюта ${row.currency}`;
+    if (row.currency !== 'EUR' && bank !== 'n26') row.skip = t('Валюта {currency}', { currency: row.currency });
     if (/vorgemerkt|pending|ausstehend|nicht gebucht/i.test(state)) row.pending = true;
-    if (/reverted|declined|failed|storniert|abgelehnt/i.test(state)) row.skip = 'Отменено';
+    if (/reverted|declined|failed|storniert|abgelehnt/i.test(state)) row.skip = t('Отменено');
     out.push(row);
   }
-  if (!out.length) throw new Error('В файле не найдено ни одной операции. Проверьте, что это выписка операций (Umsätze), а не отчёт или выписка остатков.');
+  if (!out.length) throw new Error(t('В файле не найдено ни одной операции. Проверьте, что это выписка операций (Umsätze), а не отчёт или выписка остатков.'));
   return { kind: bank === 'other' ? 'generic-csv' : 'bank-csv', rows: out, warnings };
 }
 
 function bankName(id: string): string {
-  return ({ volksbank: 'Volksbank', dkb: 'DKB', ing: 'ING', n26: 'N26', comdirect: 'comdirect', revolut: 'Revolut', deutschebank: 'Deutsche Bank', postbank: 'Postbank', commerzbank: 'Commerzbank', sparkasse: 'Sparkasse' } as Record<string, string>)[id] || 'Банк';
+  return ({ volksbank: 'Volksbank', dkb: 'DKB', ing: 'ING', n26: 'N26', comdirect: 'comdirect', revolut: 'Revolut', deutschebank: 'Deutsche Bank', postbank: 'Postbank', commerzbank: 'Commerzbank', sparkasse: 'Sparkasse' } as Record<string, string>)[id] || t('Банк');
 }
 
 // ---------------------------------------------------------------- PDF statements
@@ -288,13 +289,13 @@ function parsePayPalPdf(lines: PdfLine[]): ParseResult {
       const net = parseCents((parts.netto || []).join('')) ?? nums[nums.length - 1] ?? null;
       const gross = parseCents((parts.brutto || []).join('')) ?? nums[0] ?? null;
       const amount = gross ?? net;
-      if (!date || amount == null) { warnings.push(`Стр. ${a.page}: ${a.line.slice(0, 90)}`); continue; }
+      if (!date || amount == null) { warnings.push(t('Стр. {page}: {1}', { page: a.page, '1': a.line.slice(0, 90) })); continue; }
       const typ = clean((parts.typ || []).join(' ').replace(/- /g, '-'));
       const name = clean((parts.name || []).reduce((a, s) => (a && /^\p{Ll}/u.test(s) && !/\s$/.test(a) ? a + s : a ? a + ' ' + s : s), '').replace(/(\S)- (\S)/g, '$1$2'));
       const mail = clean((parts.mail || []).join(''));
       const row: RawRow = { date, amount, payee: name || mail || typ || 'PayPal', memo: clean([typ, mail].filter(Boolean).join(' · ')), type: typ, account: 'paypal', extId: 'PP-' + code, line: a.page };
-      if (PP_SERVICE.test(typ) || /bankgutschrift|eingeleitete|abbuchung vom paypal|gutschrift\)|transfer/i.test(typ)) row.skip = 'Служебное движение PayPal (пополнение / списание с банка)';
-      if (PP_CREDIT.test(typ) && amount > 0) row.skip = 'Финансирование «Später bezahlen»';
+      if (PP_SERVICE.test(typ) || /bankgutschrift|eingeleitete|abbuchung vom paypal|gutschrift\)|transfer/i.test(typ)) row.skip = t('Служебное движение PayPal (пополнение / списание с банка)');
+      if (PP_CREDIT.test(typ) && amount > 0) row.skip = t('Финансирование «Später bezahlen»');
       if (PP_CREDIT.test(typ) && amount < 0) row.payLater = true;
       out.push(row);
     }
@@ -347,9 +348,9 @@ function parseBankPdf(lines: PdfLine[], isPP: boolean, file = ''): ParseResult {
       const m = [...line.matchAll(/(?:^|\s)([+\-−–]?\s?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}\s?[SH+\-]?)(?=\s|$|€|EUR)/g)];
       amountStr = m[m.length - 1]?.[1];
     }
-    if (!date || !amountStr) { warnings.push(`Стр. ${page}: ${line.slice(0, 90)}`); continue; }
+    if (!date || !amountStr) { warnings.push(t('Стр. {page}: {1}', { page, '1': line.slice(0, 90) })); continue; }
     let amount = parseCents(amountStr.replace(/\s/g, ''));
-    if (amount == null || amount === 0) { warnings.push(`Стр. ${page}: ${line.slice(0, 90)}`); continue; }
+    if (amount == null || amount === 0) { warnings.push(t('Стр. {page}: {1}', { page, '1': line.slice(0, 90) })); continue; }
     const explicit = /[-−–S]\s*$|^[-−–]/.test(amountStr.trim()) || /[+H]\s*$|^\+/.test(amountStr.trim());
     if (!explicit && amtItem && sollX.has(page) && habenX.has(page)) {
       const cx = amtItem.x + amtItem.w / 2;
@@ -360,12 +361,12 @@ function parseBankPdf(lines: PdfLine[], isPP: boolean, file = ''): ParseResult {
     let rest = line.slice(dm[0].length).trim();
     const second = rest.match(dateRe);
     if (second) rest = rest.slice(second[0].length).trim();
-    const name = clean(rest.replace(amountStr, '').replace(/\bEUR\b/g, '')) || 'Без названия';
+    const name = clean(rest.replace(amountStr, '').replace(/\bEUR\b/g, '')) || t('Без названия');
     let id = 'PDF-' + hash([account, date, amount, name].join('|'));
     const n = counts.get(id) || 0; counts.set(id, n + 1);
     id += '-' + n;
     const row: RawRow = { date, amount, payee: name.slice(0, 120), memo: name, type: name.split(' ')[0], account, extId: id, line: page };
-    if (/\b(?:USD|CHF|GBP|CAD|PLN|UAH|JPY|CZK)\b|[$£]/.test(line)) row.skip = 'Проверьте валюту вручную';
+    if (/\b(?:USD|CHF|GBP|CAD|PLN|UAH|JPY|CZK)\b|[$£]/.test(line)) row.skip = t('Проверьте валюту вручную');
     if (/vorgemerkt/i.test(line)) row.pending = true;
     const card = cardOf(line);
     if (card) row.card = card;

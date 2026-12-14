@@ -5,6 +5,7 @@ import { dateDe, money, todayISO } from '../../shared/util';
 import { AccountSelect, ask, CategorySelect, Field, Modal, MoneyInput, Owner, OwnerSelect, Switch, catOf, ownerInfo } from './ui';
 import { Icon } from './Icon';
 import { op, useApp } from '../state';
+import { t as tr } from '../../shared/i18n';
 
 export function TxnEditor({ db }: { db: Db }) {
   const id = useApp((s) => s.editTxn);
@@ -68,63 +69,63 @@ function Editor({ db, orig, prefill, close }: { db: Db; orig?: Txn; prefill?: { 
   };
 
   const del = async () => {
-    if (await ask(`Удалить операцию «${orig!.payee}» на ${money(orig!.amount)}?\nЕё можно будет вернуть кнопкой «Отменить».`, 'Удалить', true)) {
+    if (await ask(tr('Удалить операцию «{payee}» на {1}?\nЕё можно будет вернуть кнопкой «Отменить».', { payee: orig!.payee, '1': money(orig!.amount) }), tr('Удалить'), true)) {
       await op('deleteTxns', [orig!.id]);
       close();
     }
   };
 
   return (
-    <Modal title={isNew ? 'Новая операция' : 'Операция'} onClose={close} size="wide" footer={<>
-      {!isNew && <button className="btn ghost danger" onClick={del}><Icon name="trash" />Удалить</button>}
+    <Modal title={isNew ? tr('Новая операция') : tr('Операция')} onClose={close} size="wide" footer={<>
+      {!isNew && <button className="btn ghost danger" onClick={del}><Icon name="trash" />{tr('Удалить')}</button>}
       <div className="grow" />
-      <button className="btn" onClick={close}>Отмена</button>
-      <button className="btn primary" onClick={save} disabled={amount == null || !splitOk}><Icon name="check" />Сохранить</button>
+      <button className="btn" onClick={close}>{tr('Отмена')}</button>
+      <button className="btn primary" onClick={save} disabled={amount == null || !splitOk}><Icon name="check" />{tr('Сохранить')}</button>
     </>}>
       <div className="row">
         <div className="seg">
-          <button className={sign < 0 ? 'on' : ''} onClick={() => setSign(-1)}>Расход</button>
-          <button className={sign > 0 ? 'on' : ''} onClick={() => setSign(1)}>Доход / возврат</button>
+          <button className={sign < 0 ? 'on' : ''} onClick={() => setSign(-1)}>{tr('Расход')}</button>
+          <button className={sign > 0 ? 'on' : ''} onClick={() => setSign(1)}>{tr('Доход / возврат')}</button>
         </div>
-        {orig?.source && <span className="chip">{{ import: 'Импорт', manual: 'Вручную', migration: 'Из GeldFlow 3', auto: 'Авто' }[orig.source]}{orig.file ? ' · ' + orig.file : ''}</span>}
-        {orig?.status === 'pending' && <span className="chip">в обработке</span>}
+        {orig?.source && <span className="chip">{{ import: tr('Импорт'), manual: tr('Вручную'), migration: tr('Из GeldFlow 3'), auto: tr('Авто') }[orig.source]}{orig.file ? ' · ' + orig.file : ''}</span>}
+        {orig?.status === 'pending' && <span className="chip">{tr('в обработке')}</span>}
       </div>
       <div className="grid3">
-        <Field label="Сумма, €"><MoneyInput value={abs} onChange={(v) => setAbs(v == null ? null : Math.abs(v))} autoFocus={isNew} onEnter={save} /></Field>
-        <Field label="Дата"><input className="input" type="date" value={t.date} onChange={(e) => set({ date: e.target.value })} /></Field>
-        <Field label="Счёт"><AccountSelect db={db} value={t.account || 'cash'} onChange={(v) => set({ account: v })} /></Field>
+        <Field label={tr('Сумма, €')}><MoneyInput value={abs} onChange={(v) => setAbs(v == null ? null : Math.abs(v))} autoFocus={isNew} onEnter={save} /></Field>
+        <Field label={tr('Дата')}><input className="input" type="date" value={t.date} onChange={(e) => set({ date: e.target.value })} /></Field>
+        <Field label={tr('Счёт')}><AccountSelect db={db} value={t.account || 'cash'} onChange={(v) => set({ account: v })} /></Field>
       </div>
       <div className="grid2">
-        <Field label="Получатель / магазин"><input className="input" value={t.payee || ''} onChange={(e) => set({ payee: e.target.value })} placeholder="Например, Lidl" /></Field>
-        <Field label="Комментарий"><input className="input" value={t.note || ''} onChange={(e) => set({ note: e.target.value })} placeholder="Заметка для себя" /></Field>
+        <Field label={tr('Получатель / магазин')}><input className="input" value={t.payee || ''} onChange={(e) => set({ payee: e.target.value })} placeholder={tr('Например, Lidl')} /></Field>
+        <Field label={tr('Комментарий')}><input className="input" value={t.note || ''} onChange={(e) => set({ note: e.target.value })} placeholder={tr('Заметка для себя')} /></Field>
       </div>
       {!splitMode && (
         <div className="grid2">
-          <Field label="Категория" hint={isNew && !t.category ? 'Пусто — определит автоматически' : undefined}>
-            <CategorySelect db={db} value={t.category || ''} onChange={(v) => set({ category: v })} includeAll={isNew ? 'Автоматически' : undefined} />
+          <Field label={tr('Категория')} hint={isNew && !t.category ? tr('Пусто — определит автоматически') : undefined}>
+            <CategorySelect db={db} value={t.category || ''} onChange={(v) => set({ category: v })} includeAll={isNew ? tr('Автоматически') : undefined} />
           </Field>
-          <Field label="Чей расход" hint={isNew && !t.owner ? 'Пусто — по правилам (карта, магазин)' : undefined}>
-            <OwnerSelect db={db} value={t.owner || ''} onChange={(v) => set({ owner: v })} includeAll={isNew ? 'Автоматически' : undefined} />
+          <Field label={tr('Чей расход')} hint={isNew && !t.owner ? tr('Пусто — по правилам (карта, магазин)') : undefined}>
+            <OwnerSelect db={db} value={t.owner || ''} onChange={(v) => set({ owner: v })} includeAll={isNew ? tr('Автоматически') : undefined} />
           </Field>
         </div>
       )}
       {!isNew && !splitMode && (t.category !== orig!.category || t.owner !== orig!.owner) && (
         <label className="row small" style={{ cursor: 'pointer' }}>
           <Switch on={learn} onChange={setLearn} />
-          Запомнить для «{orig!.payee}» — так же распределять будущие операции
+          {tr('Запомнить для «')}{orig!.payee}{tr('» — так же распределять будущие операции')}
         </label>
       )}
-      {t.memo && <Field label="Назначение платежа"><div className="small text-2" style={{ userSelect: 'text', whiteSpace: 'pre-wrap', background: 'var(--bg-2)', padding: '8px 10px', borderRadius: 9 }}>{t.memo}</div></Field>}
+      {t.memo && <Field label={tr('Назначение платежа')}><div className="small text-2" style={{ userSelect: 'text', whiteSpace: 'pre-wrap', background: 'var(--bg-2)', padding: '8px 10px', borderRadius: 9 }}>{t.memo}</div></Field>}
       {orig?.why && <div className="small muted"><Icon name="wand" size={13} /> {orig.why}</div>}
 
       {!isNew && (
         <>
           <div className="sep" />
           <div className="row">
-            <b>Разделить покупку</b>
-            <span className="small muted">между людьми и категориями</span>
+            <b>{tr('Разделить покупку')}</b>
+            <span className="small muted">{tr('между людьми и категориями')}</span>
             <div className="grow" />
-            {splitMode ? <button className="btn sm ghost" onClick={() => { setSplitMode(false); setSplits([]); }}>Не делить</button> : <button className="btn sm" onClick={startSplit}><Icon name="split" />Разделить</button>}
+            {splitMode ? <button className="btn sm ghost" onClick={() => { setSplitMode(false); setSplits([]); }}>{tr('Не делить')}</button> : <button className="btn sm" onClick={startSplit}><Icon name="split" />{tr('Разделить')}</button>}
           </div>
           {splitMode && (
             <div className="list" style={{ gap: 6 }}>
@@ -137,9 +138,9 @@ function Editor({ db, orig, prefill, close }: { db: Db; orig?: Txn; prefill?: { 
                 </div>
               ))}
               <div className="row small">
-                <button className="btn sm ghost" onClick={() => setSplits([...splits, { amount: (amount || 0) - splitSum, category: t.category || 'personal', owner: 'unknown' }])}><Icon name="plus" />Часть</button>
+                <button className="btn sm ghost" onClick={() => setSplits([...splits, { amount: (amount || 0) - splitSum, category: t.category || 'personal', owner: 'unknown' }])}><Icon name="plus" />{tr('Часть')}</button>
                 <div className="grow" />
-                <span className={splitSum === amount ? 'pos' : 'neg'}>Распределено {money(splitSum)} из {money(amount || 0)}</span>
+                <span className={splitSum === amount ? 'pos' : 'neg'}>{tr('Распределено')}{' '}{money(splitSum)}{' '}{tr('из')}{' '}{money(amount || 0)}</span>
               </div>
             </div>
           )}
@@ -147,28 +148,28 @@ function Editor({ db, orig, prefill, close }: { db: Db; orig?: Txn; prefill?: { 
           <div className="row wrap">
             <label className="row small" style={{ cursor: 'pointer' }}>
               <Switch on={!!t.excluded} onChange={(v) => set({ excluded: v })} />
-              Не учитывать в бюджете {orig!.excludeReason && orig!.excluded ? `(${{ duplicate: 'дубликат', transfer: 'перевод', manual: 'вручную', paylater: 'PayPal «позже»' }[orig!.excludeReason]})` : ''}
+              {tr('Не учитывать в бюджете')}{' '}{orig!.excludeReason && orig!.excluded ? `(${{ duplicate: tr('дубликат'), transfer: tr('перевод'), manual: tr('вручную'), paylater: tr('PayPal «позже»') }[orig!.excludeReason]})` : ''}
             </label>
             <div className="grow" />
             {orig!.amount < 0 && !obligation && (refund == null
-              ? <button className="btn sm" onClick={() => setRefund(Math.abs(orig!.amount))}><Icon name="arrow-down-left" />Жду возврат</button>
-              : <div className="row small">Возврат: <MoneyInput value={refund} onChange={(v) => setRefund(v == null ? null : Math.abs(v))} className="sm" /><button className="btn ghost icon sm" onClick={() => setRefund(null)}><Icon name="x" /></button></div>)}
+              ? <button className="btn sm" onClick={() => setRefund(Math.abs(orig!.amount))}><Icon name="arrow-down-left" />{tr('Жду возврат')}</button>
+              : <div className="row small">{tr('Возврат:')}{' '}<MoneyInput value={refund} onChange={(v) => setRefund(v == null ? null : Math.abs(v))} className="sm" /><button className="btn ghost icon sm" onClick={() => setRefund(null)}><Icon name="x" /></button></div>)}
             {obligation && <span className="chip on"><Icon name="clock" size={12} />{obligation.title}: {money(obligation.amount - obligation.settled)}</span>}
           </div>
           {related.length > 0 && (
             <div>
-              <div className="small muted" style={{ marginBottom: 4 }}>Связанные операции</div>
+              <div className="small muted" style={{ marginBottom: 4 }}>{tr('Связанные операции')}</div>
               {related.map((r) => (
                 <div key={r.id} className="li click" onClick={() => useApp.setState({ editTxn: r.id })}>
                   <Owner db={db} id={r.owner} sm />
                   <span className="t">{r.payee}</span>
-                  <span className="s">{dateDe(r.date)} · {r.id === orig!.refundOf ? 'исходная покупка' : r.refundOf === orig!.id ? 'возврат' : 'дубликат'}</span>
+                  <span className="s">{dateDe(r.date)} · {r.id === orig!.refundOf ? tr('исходная покупка') : r.refundOf === orig!.id ? tr('возврат') : tr('дубликат')}</span>
                   <span className="r money">{money(r.amount)}</span>
                 </div>
               ))}
             </div>
           )}
-          {orig!.splits?.length ? null : <div className="small muted">Владелец: {ownerInfo(db, orig!.owner).name}</div>}
+          {orig!.splits?.length ? null : <div className="small muted">{tr('Владелец:')}{' '}{ownerInfo(db, orig!.owner).name}</div>}
         </>
       )}
     </Modal>

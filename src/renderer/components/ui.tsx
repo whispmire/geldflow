@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import type { Category, Db, MonthKey, OwnerId } from '../../shared/types';
 import { OWNER_SPECIAL } from '../../shared/defaults';
-import { addMonths, monthLabel, money, MONTHS, MONTHS_SHORT, parseCents } from '../../shared/util';
+import { addMonths, monthLabel, money, monthNames, monthShortNames, parseCents } from '../../shared/util';
 import { Icon } from './Icon';
 import { useApp } from '../state';
+import { t as tr } from '../../shared/i18n';
 
 export function Money({ c, sign, className, cur = true, colored }: { c: number; sign?: boolean; className?: string; cur?: boolean; colored?: boolean }) {
   const cls = ['money', className, colored ? (c > 0 ? 'pos' : c < 0 ? 'neg' : '') : ''].filter(Boolean).join(' ');
@@ -24,7 +25,7 @@ export function Owner({ db, id, sm, title }: { db: Db; id: OwnerId; sm?: boolean
 }
 
 export function catOf(db: Db, id: string): Category {
-  return db.categories.find((c) => c.id === id) || { id, name: id || 'Без категории', short: id, icon: 'info', color: '#98a2b8', kind: 'expense', order: 99 };
+  return db.categories.find((c) => c.id === id) || { id, name: id || tr('Без категории'), short: id, icon: 'info', color: '#98a2b8', kind: 'expense', order: 99 };
 }
 
 export function CatIcon({ cat, size = 30 }: { cat: Category; size?: number }) {
@@ -68,7 +69,7 @@ export function Modal({ title, onClose, children, footer, size, icon }: { title:
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={'modal ' + (size || '')} role="dialog">
-        <div className="modal-h">{icon}<h2>{title}</h2><button className="btn ghost icon sm x" onClick={onClose} title="Закрыть (Esc)"><Icon name="x" /></button></div>
+        <div className="modal-h">{icon}<h2>{title}</h2><button className="btn ghost icon sm x" onClick={onClose} title={tr('Закрыть (Esc)')}><Icon name="x" /></button></div>
         <div className="modal-b">{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
@@ -150,9 +151,9 @@ export function MonthSwitch({ month, onChange, min, max }: { month: MonthKey; on
   }, [open, month]);
   return (
     <div className="row" style={{ gap: 4, position: 'relative' }} ref={ref}>
-      <button className="btn ghost icon sm" title="Предыдущий месяц (Alt+←)" onClick={() => onChange(addMonths(month, -1))} disabled={!!min && month <= min}><Icon name="left" /></button>
+      <button className="btn ghost icon sm" title={tr('Предыдущий месяц (Alt+←)')} onClick={() => onChange(addMonths(month, -1))} disabled={!!min && month <= min}><Icon name="left" /></button>
       <button className="btn ghost sm" style={{ minWidth: 132, justifyContent: 'center', fontWeight: 650 }} onClick={() => setOpen(!open)}>{monthLabel(month)}<Icon name="down" /></button>
-      <button className="btn ghost icon sm" title="Следующий месяц (Alt+→)" onClick={() => onChange(addMonths(month, 1))} disabled={!!max && month >= max}><Icon name="right" /></button>
+      <button className="btn ghost icon sm" title={tr('Следующий месяц (Alt+→)')} onClick={() => onChange(addMonths(month, 1))} disabled={!!max && month >= max}><Icon name="right" /></button>
       {open && (
         <div className="popover" style={{ position: 'absolute', top: 34, left: 0, width: 280 }}>
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
@@ -161,14 +162,14 @@ export function MonthSwitch({ month, onChange, min, max }: { month: MonthKey; on
             <button className="btn ghost icon sm" onClick={() => setYear(year + 1)}><Icon name="right" /></button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 4 }}>
-            {MONTHS_SHORT.map((m, i) => {
+            {monthShortNames().map((m, i) => {
               const key = `${year}-${String(i + 1).padStart(2, '0')}`;
               return (
-                <button key={m} title={MONTHS[i]} className={'btn sm ' + (key === month ? 'primary' : 'ghost')} style={{ justifyContent: 'center' }} onClick={() => { onChange(key); setOpen(false); }}>{m}</button>
+                <button key={m} title={monthNames()[i]} className={'btn sm ' + (key === month ? 'primary' : 'ghost')} style={{ justifyContent: 'center' }} onClick={() => { onChange(key); setOpen(false); }}>{m}</button>
               );
             })}
           </div>
-          <button className="btn sm ghost" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }} onClick={() => { onChange(new Date().toISOString().slice(0, 7)); setOpen(false); }}>Текущий месяц</button>
+          <button className="btn sm ghost" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }} onClick={() => { onChange(new Date().toISOString().slice(0, 7)); setOpen(false); }}>{tr('Текущий месяц')}</button>
         </div>
       )}
     </div>
@@ -183,7 +184,7 @@ export function Progress({ ratio, className }: { ratio: number; className?: stri
 // ---- confirm dialog
 interface AskState { q: { text: string; ok: string; danger?: boolean; resolve: (v: boolean) => void } | null }
 const useAsk = create<AskState>(() => ({ q: null }));
-export function ask(text: string, ok = 'Подтвердить', danger = false): Promise<boolean> {
+export function ask(text: string, ok = tr('Подтвердить'), danger = false): Promise<boolean> {
   return new Promise((resolve) => useAsk.setState({ q: { text, ok, danger, resolve } }));
 }
 export function AskHost() {
@@ -191,8 +192,8 @@ export function AskHost() {
   if (!q) return null;
   const done = (v: boolean) => { q.resolve(v); useAsk.setState({ q: null }); };
   return (
-    <Modal title="Подтверждение" onClose={() => done(false)} footer={<>
-      <button className="btn" onClick={() => done(false)}>Отмена</button>
+    <Modal title={tr('Подтверждение')} onClose={() => done(false)} footer={<>
+      <button className="btn" onClick={() => done(false)}>{tr('Отмена')}</button>
       <button className={'btn primary'} style={q.danger ? { background: 'var(--neg)' } : undefined} autoFocus onClick={() => done(true)}>{q.ok}</button>
     </>}>
       <div style={{ whiteSpace: 'pre-wrap' }}>{q.text}</div>
@@ -214,7 +215,7 @@ export function PromptHost() {
   const done = (r: string | null) => { q.resolve(r); usePrompt.setState({ q: null }); };
   return (
     <Modal title={q.title} onClose={() => done(null)} footer={<>
-      <button className="btn" onClick={() => done(null)}>Отмена</button>
+      <button className="btn" onClick={() => done(null)}>{tr('Отмена')}</button>
       <button className="btn primary" onClick={() => done(v)}>OK</button>
     </>}>
       <Field label={q.label}><input className="input" type={q.password ? 'password' : 'text'} autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && done(v)} /></Field>
@@ -229,7 +230,7 @@ export function Toasts() {
       {toasts.map((t) => (
         <div key={t.id} className={'toast ' + (t.kind || '')}>
           <span>{t.text}</span>
-          {t.undo && <button onClick={() => { window.gf.op('undo'); useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) }); }}>Отменить</button>}
+          {t.undo && <button onClick={() => { window.gf.op('undo'); useApp.setState({ toasts: useApp.getState().toasts.filter((x) => x.id !== t.id) }); }}>{tr('Отменить')}</button>}
         </div>
       ))}
     </div>

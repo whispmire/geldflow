@@ -1,5 +1,6 @@
 import type { Account, Category, Db, Person, Rule, Settings } from './types';
 import { HALF, SHARED, UNKNOWN } from './types';
+import { t, tIn, type Lang } from './i18n';
 
 export const APP_NAME = 'GeldFlow';
 
@@ -10,35 +11,35 @@ export const DEFAULT_PEOPLE: Person[] = [];
 export const PERSON_COLORS = ['#7c5cff', '#ec5f9a', '#18a87c', '#e08a2c', '#0ea5c6', '#e5484d'];
 
 export const OWNER_SPECIAL: Record<string, { name: string; short: string; color: string }> = {
-  [SHARED]: { name: 'Общие', short: 'О', color: '#2fb3a3' },
-  [HALF]: { name: 'Пополам', short: '½', color: '#f0a43a' },
-  [UNKNOWN]: { name: 'Не определён', short: '?', color: '#98a2b8' },
+  [SHARED]: { get name() { return t('Общие'); }, get short() { return t('О'); }, color: '#2fb3a3' },
+  [HALF]: { get name() { return t('Пополам'); }, short: '½', color: '#f0a43a' },
+  [UNKNOWN]: { get name() { return t('Не определён'); }, short: '?', color: '#98a2b8' },
 };
 
 export const DEFAULT_CATEGORIES: Category[] = [
-  { id: 'income', name: 'Доходы', short: 'Доходы', icon: 'arrow-down-left', color: '#18a87c', kind: 'income', order: 0, legacy: 'F' },
-  { id: 'fixed', name: 'Регулярные платежи', short: 'Регулярные', icon: 'calendar-clock', color: '#7c5cff', kind: 'fixed', order: 1, legacy: 'E' },
-  { id: 'food', name: 'Продукты', short: 'Продукты', icon: 'basket', color: '#22a06b', kind: 'expense', order: 2, legacy: 'H' },
-  { id: 'care', name: 'Уход за собой', short: 'Уход', icon: 'sparkles', color: '#e05ea7', kind: 'expense', order: 3, optional: true, legacy: 'I' },
-  { id: 'home', name: 'Для дома', short: 'Для дома', icon: 'home', color: '#e08a2c', kind: 'expense', order: 4, legacy: 'J' },
-  { id: 'personal', name: 'Личные расходы', short: 'Личное', icon: 'bag', color: '#5b7cfa', kind: 'expense', order: 5, optional: true, legacy: 'K' },
-  { id: 'health', name: 'Здоровье', short: 'Здоровье', icon: 'heart', color: '#e5484d', kind: 'expense', order: 6, legacy: 'L' },
-  { id: 'clothes', name: 'Одежда и аксессуары', short: 'Одежда', icon: 'shirt', color: '#a35bdc', kind: 'expense', order: 7, optional: true, legacy: 'M' },
-  { id: 'events', name: 'События и поездки', short: 'События', icon: 'ticket', color: '#0ea5c6', kind: 'expense', order: 8, optional: true, legacy: 'N' },
-  { id: 'debts', name: 'Долги и залоги', short: 'Долги', icon: 'landmark', color: '#8a6d3b', kind: 'expense', order: 9, legacy: 'O' },
-  { id: 'education', name: 'Образование', short: 'Учёба', icon: 'graduation', color: '#3b82f6', kind: 'expense', order: 10, legacy: 'P' },
-  { id: 'savings', name: 'Накопления', short: 'Копилка', icon: 'piggy', color: '#14b8a6', kind: 'savings', order: 11, legacy: 'C' },
+  { id: 'income', get name() { return t('Доходы'); }, get short() { return t('Доходы'); }, icon: 'arrow-down-left', color: '#18a87c', kind: 'income', order: 0, legacy: 'F' },
+  { id: 'fixed', get name() { return t('Регулярные платежи'); }, get short() { return t('Регулярные'); }, icon: 'calendar-clock', color: '#7c5cff', kind: 'fixed', order: 1, legacy: 'E' },
+  { id: 'food', get name() { return t('Продукты'); }, get short() { return t('Продукты'); }, icon: 'basket', color: '#22a06b', kind: 'expense', order: 2, legacy: 'H' },
+  { id: 'care', get name() { return t('Уход за собой'); }, get short() { return t('Уход'); }, icon: 'sparkles', color: '#e05ea7', kind: 'expense', order: 3, optional: true, legacy: 'I' },
+  { id: 'home', get name() { return t('Для дома'); }, get short() { return t('Для дома'); }, icon: 'home', color: '#e08a2c', kind: 'expense', order: 4, legacy: 'J' },
+  { id: 'personal', get name() { return t('Личные расходы'); }, get short() { return t('Личное'); }, icon: 'bag', color: '#5b7cfa', kind: 'expense', order: 5, optional: true, legacy: 'K' },
+  { id: 'health', get name() { return t('Здоровье'); }, get short() { return t('Здоровье'); }, icon: 'heart', color: '#e5484d', kind: 'expense', order: 6, legacy: 'L' },
+  { id: 'clothes', get name() { return t('Одежда и аксессуары'); }, get short() { return t('Одежда'); }, icon: 'shirt', color: '#a35bdc', kind: 'expense', order: 7, optional: true, legacy: 'M' },
+  { id: 'events', get name() { return t('События и поездки'); }, get short() { return t('События'); }, icon: 'ticket', color: '#0ea5c6', kind: 'expense', order: 8, optional: true, legacy: 'N' },
+  { id: 'debts', get name() { return t('Долги и залоги'); }, get short() { return t('Долги'); }, icon: 'landmark', color: '#8a6d3b', kind: 'expense', order: 9, legacy: 'O' },
+  { id: 'education', get name() { return t('Образование'); }, get short() { return t('Учёба'); }, icon: 'graduation', color: '#3b82f6', kind: 'expense', order: 10, legacy: 'P' },
+  { id: 'savings', get name() { return t('Накопления'); }, get short() { return t('Копилка'); }, icon: 'piggy', color: '#14b8a6', kind: 'savings', order: 11, legacy: 'C' },
 ];
 
 export const DEFAULT_ACCOUNTS: Account[] = [
-  { id: 'cash', name: 'Наличные', kind: 'cash', color: '#6b7a90', onBudget: true },
+  { id: 'cash', get name() { return t('Наличные'); }, kind: 'cash', color: '#6b7a90', onBudget: true },
 ];
 
 /** Banks offered in the first-run wizard. `id` is also the account id the importer uses. */
 export interface BankInfo { id: string; name: string; color: string; kind: Account['kind']; url?: string; export: string }
 export const BANKS: BankInfo[] = [
-  { id: 'sparkasse', name: 'Sparkasse', color: '#e5202e', kind: 'bank', url: 'https://www.sparkasse.de/', export: 'Онлайн-банкинг → Umsätze → Export «CSV-CAMT», или PDF-выписки из Postfach' },
-  { id: 'paypal', name: 'PayPal', color: '#1d6fe0', kind: 'paypal', url: 'https://www.paypal.com/reports/dlog', export: 'Berichte → Aktivitäten herunterladen → CSV «Alle Transaktionen», или ежемесячные PDF-выписки' },
+  { id: 'sparkasse', name: 'Sparkasse', color: '#e5202e', kind: 'bank', url: 'https://www.sparkasse.de/', get export() { return t('Онлайн-банкинг → Umsätze → Export «CSV-CAMT», или PDF-выписки из Postfach'); } },
+  { id: 'paypal', name: 'PayPal', color: '#1d6fe0', kind: 'paypal', url: 'https://www.paypal.com/reports/dlog', get export() { return t('Berichte → Aktivitäten herunterladen → CSV «Alle Transaktionen», или ежемесячные PDF-выписки'); } },
   { id: 'volksbank', name: 'Volksbank / Raiffeisenbank', color: '#0066b3', kind: 'bank', url: 'https://www.vr.de/', export: 'Umsätze → Exportieren → CSV' },
   { id: 'dkb', name: 'DKB', color: '#148dea', kind: 'bank', url: 'https://banking.dkb.de/', export: 'Umsätze → Download → CSV' },
   { id: 'ing', name: 'ING', color: '#ff6200', kind: 'bank', url: 'https://banking.ing.de/', export: 'Umsatzanzeige → Export → CSV' },
@@ -47,8 +48,8 @@ export const BANKS: BankInfo[] = [
   { id: 'postbank', name: 'Postbank', color: '#ffcc00', kind: 'bank', url: 'https://banking.postbank.de/', export: 'Umsätze → Export → CSV' },
   { id: 'comdirect', name: 'comdirect', color: '#fff500', kind: 'bank', url: 'https://www.comdirect.de/', export: 'Umsätze → Export → CSV' },
   { id: 'n26', name: 'N26', color: '#36a18b', kind: 'bank', url: 'https://app.n26.com/', export: 'Downloads → Kontoauszüge / CSV' },
-  { id: 'revolut', name: 'Revolut', color: '#191c1f', kind: 'bank', url: 'https://app.revolut.com/', export: 'Счёт → Выписка → Excel/CSV' },
-  { id: 'other', name: 'Другой банк', color: '#6b7a90', kind: 'other', export: 'Экспорт операций в CSV из онлайн-банкинга' },
+  { id: 'revolut', name: 'Revolut', color: '#191c1f', kind: 'bank', url: 'https://app.revolut.com/', get export() { return t('Счёт → Выписка → Excel/CSV'); } },
+  { id: 'other', get name() { return t('Другой банк'); }, color: '#6b7a90', kind: 'other', get export() { return t('Экспорт операций в CSV из онлайн-банкинга'); } },
 ];
 
 export function bankInfo(id: string): BankInfo | undefined {
@@ -57,7 +58,7 @@ export function bankInfo(id: string): BankInfo | undefined {
 
 /** Account for an id the importer produced (sparkasse, paypal, dkb …). */
 export function accountFor(id: string): Account {
-  if (id === 'excel') return { id, name: 'Книга Excel (GeldFlow 3)', kind: 'other', color: '#1d7a46', onBudget: true };
+  if (id === 'excel') return { id, name: t('Книга Excel (GeldFlow 3)'), kind: 'other', color: '#1d7a46', onBudget: true };
   const b = bankInfo(id);
   return { id, name: b?.name || id, kind: b?.kind || 'bank', color: b?.color || '#6b7a90', onBudget: true, url: b?.url };
 }
@@ -138,7 +139,7 @@ export function systemRules(createdAt: string): Rule[] {
   let p = 500;
   return SYS.map(([name, pattern, category, extra]) => ({
     id: 'sys-' + name.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/-+$/, ''),
-    name,
+    name: t(name),
     enabled: true,
     field: 'any' as const,
     pattern,
@@ -197,4 +198,31 @@ export function emptyDb(home = ''): Db {
     history: [],
     setup: { done: false },
   };
+}
+
+/**
+ * After the interface language changes: rename the built-in categories, rules,
+ * the cash account and the special owners that still carry their default name.
+ * Names the user changed stay as they are.
+ */
+export function relabelDefaults(db: Db, from: Lang, to: Lang) {
+  if (from === to) return;
+  const re = (cur: string, ru: string) => (cur === tIn(from, ru) ? tIn(to, ru) : cur);
+  const RU: Record<string, [string, string]> = {
+    income: ['Доходы', 'Доходы'], fixed: ['Регулярные платежи', 'Регулярные'], food: ['Продукты', 'Продукты'], care: ['Уход за собой', 'Уход'],
+    home: ['Для дома', 'Для дома'], personal: ['Личные расходы', 'Личное'], health: ['Здоровье', 'Здоровье'], clothes: ['Одежда и аксессуары', 'Одежда'],
+    events: ['События и поездки', 'События'], debts: ['Долги и залоги', 'Долги'], education: ['Образование', 'Учёба'], savings: ['Накопления', 'Копилка'],
+  };
+  for (const c of db.categories) {
+    const d = RU[c.id];
+    if (!d) continue;
+    c.name = re(c.name, d[0]);
+    if (c.short) c.short = re(c.short, d[1]);
+  }
+  for (const a of db.accounts) {
+    if (a.id === 'cash') a.name = re(a.name, 'Наличные');
+    if (a.id === 'other') a.name = re(a.name, 'Другой банк');
+  }
+  const sys = new Map(SYS.map(([name]) => ['sys-' + name.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/-+$/, ''), name]));
+  for (const r of db.rules) { const n = sys.get(r.id); if (n) r.name = re(r.name, n); }
 }

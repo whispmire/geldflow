@@ -8,7 +8,8 @@ import { HALF, UNKNOWN } from './types';
 import { classify, inputOf, learnRule } from './rules';
 import { detectSubscriptions, priceHistory, subMatches } from './subscriptions';
 import { addDays, monthOf, nowIso, todayISO, uid } from './util';
-import { accountFor } from './defaults';
+import { accountFor, relabelDefaults } from './defaults';
+import { t as tr, setLang } from './i18n';
 
 type Item = { id: string };
 
@@ -124,7 +125,7 @@ export function updateTxns(db: Db, ids: string[], patch: TxnPatch, opts: { learn
     if (patch.category !== undefined || patch.owner !== undefined) {
       next.locked = { ...t.locked, ...(patch.category !== undefined ? { category: true } : {}), ...(patch.owner !== undefined ? { owner: true } : {}) };
       next.review = undefined;
-      if (patch.category !== undefined || patch.owner !== undefined) next.why = 'изменено вручную';
+      if (patch.category !== undefined || patch.owner !== undefined) next.why = tr('изменено вручную');
     }
     if (patch.splits !== undefined && patch.splits && patch.splits.length) {
       next.locked = { category: true, owner: true };
@@ -137,8 +138,8 @@ export function updateTxns(db: Db, ids: string[], patch: TxnPatch, opts: { learn
       if (r) { ch.put('rules', r); learned++; }
     }
   }
-  const what = patch.category ? 'категория' : patch.owner ? 'владелец' : patch.splits ? 'разделение' : 'изменение';
-  return { entry: ch.commit('txn.update', `${what}: ${ids.length} ${ids.length === 1 ? 'операция' : 'операций'}${learned ? ' · правило запомнено' : ''}`), learned };
+  const what = patch.category ? tr('категория') : patch.owner ? tr('владелец') : patch.splits ? tr('разделение') : tr('изменение');
+  return { entry: ch.commit('txn.update', `${what}: ${ids.length} ${ids.length === 1 ? tr('операция') : tr('операций')}${learned ? tr(' · правило запомнено') : ''}`), learned };
 }
 
 export function createTxn(db: Db, t: Txn) {
@@ -148,20 +149,20 @@ export function createTxn(db: Db, t: Txn) {
     if (!t.payee) t.payee = c.payee;
   }
   ch.put('txns', t);
-  return ch.commit('txn.create', `добавлено: ${t.payee || 'операция'}`);
+  return ch.commit('txn.create', tr('добавлено: {0}', { '0': t.payee || tr('операция') }));
 }
 
 export function deleteTxns(db: Db, ids: string[]) {
   const ch = new Change(db);
   for (const id of ids) ch.remove('txns', id);
-  return ch.commit('txn.delete', `удалено операций: ${ids.length}`);
+  return ch.commit('txn.delete', tr('удалено операций: {length}', { length: ids.length }));
 }
 
 export function splitTxn(db: Db, id: string, splits: Split[]) {
   const t = db.txns.find((x) => x.id === id);
-  if (!t) throw new Error('Операция не найдена');
+  if (!t) throw new Error(tr('Операция не найдена'));
   const total = splits.reduce((a, s) => a + s.amount, 0);
-  if (splits.length && total !== t.amount) throw new Error('Сумма частей должна совпадать с суммой операции');
+  if (splits.length && total !== t.amount) throw new Error(tr('Сумма частей должна совпадать с суммой операции'));
   return updateTxns(db, [id], { splits: splits.length > 1 ? splits : undefined, ...(splits.length === 1 ? { category: splits[0].category, owner: splits[0].owner } : {}) });
 }
 
@@ -241,7 +242,7 @@ export function commitImport(db: Db, preview: ImportPreview, decisions: Record<s
   }
   const file: ImportFile = { id: uid('f-'), name: preview.fileName, hash: preview.hash, kind: preview.kind, at: nowIso(), added, duplicates: dup, skipped, from, to };
   db.imports.push(file);
-  const entry = ch.commit('import', `импорт «${preview.fileName}»: +${added}, повторов ${dup}`);
+  const entry = ch.commit('import', tr('импорт «{fileName}»: +{added}, повторов {dup}', { fileName: preview.fileName, added, dup }));
   return { entry, file };
 }
 
@@ -249,12 +250,12 @@ export function commitImport(db: Db, preview: ImportPreview, decisions: Record<s
 export function putRule(db: Db, r: Rule) {
   const ch = new Change(db);
   ch.put('rules', r);
-  return ch.commit('rule.put', `правило «${r.name}»`);
+  return ch.commit('rule.put', tr('правило «{name}»', { name: r.name }));
 }
 export function removeRule(db: Db, id: string) {
   const ch = new Change(db);
   ch.remove('rules', id);
-  return ch.commit('rule.remove', 'правило удалено');
+  return ch.commit('rule.remove', tr('правило удалено'));
 }
 
 /** Re-run rules over history. Locked (user-set) fields are kept. */
@@ -273,7 +274,7 @@ export function applyRulesToHistory(db: Db, opts: { categories: boolean; owners:
     if (opts.owners && !t.locked?.owner && c.owner !== UNKNOWN && c.owner !== t.owner && !(opts.onlyUnknown && t.owner !== UNKNOWN)) { next.owner = c.owner; dirty = true; }
     if (dirty) { next.why = c.why; next.review = undefined; next.updatedAt = nowIso(); ch.put('txns', next); changed++; }
   }
-  return { entry: ch.commit('rules.apply', `правила применены к истории: изменено ${changed}`), changed };
+  return { entry: ch.commit('rules.apply', tr('правила применены к истории: изменено {changed}', { changed })), changed };
 }
 
 // ---------------------------------------------------------------- subscriptions
@@ -281,13 +282,13 @@ export function putSubscription(db: Db, s: Subscription) {
   const ch = new Change(db);
   s.history = priceHistory(db, s).length ? priceHistory(db, s) : s.history;
   ch.put('subscriptions', s);
-  return ch.commit('sub.put', `подписка «${s.name}»`);
+  return ch.commit('sub.put', tr('подписка «{name}»', { name: s.name }));
 }
 export function removeSubscription(db: Db, id: string) {
   const ch = new Change(db);
   ch.remove('subscriptions', id);
   for (const t of db.txns.filter((t) => t.subscriptionId === id)) ch.put('txns', { ...t, subscriptionId: undefined });
-  return ch.commit('sub.remove', 'подписка удалена');
+  return ch.commit('sub.remove', tr('подписка удалена'));
 }
 export function runSubscriptionDetection(db: Db) {
   const found = detectSubscriptions(db);
@@ -298,12 +299,12 @@ export function runSubscriptionDetection(db: Db) {
     const h = priceHistory(db, s);
     if (JSON.stringify(h) !== JSON.stringify(s.history)) ch.put('subscriptions', { ...s, history: h, amount: h.length ? h[h.length - 1].amount : s.amount });
   }
-  return { entry: ch.commit('sub.detect', `найдено подписок: ${found.length}`), found: found.length };
+  return { entry: ch.commit('sub.detect', tr('найдено подписок: {length}', { length: found.length })), found: found.length };
 }
 export function linkSubscription(db: Db, subId: string, txnIds: string[]) {
   const ch = new Change(db);
   for (const id of txnIds) { const t = ch.get<Txn>('txns', id); if (t) ch.put('txns', { ...t, subscriptionId: subId }); }
-  return ch.commit('sub.link', 'платежи привязаны к подписке');
+  return ch.commit('sub.link', tr('платежи привязаны к подписке'));
 }
 
 // ---------------------------------------------------------------- generic CRUD
@@ -316,7 +317,7 @@ export function removeItem(db: Db, col: 'obligations' | 'budgets' | 'goals' | 'c
   const ch = new Change(db);
   if (col === 'categories') {
     const used = db.txns.some((t) => t.category === id);
-    if (used) throw new Error('Категория используется в операциях. Сначала перенесите операции в другую категорию.');
+    if (used) throw new Error(tr('Категория используется в операциях. Сначала перенесите операции в другую категорию.'));
   }
   ch.remove(col, id);
   return ch.commit(col + '.remove', label);
@@ -325,20 +326,20 @@ export function removeItem(db: Db, col: 'obligations' | 'budgets' | 'goals' | 'c
 /** Mark a purchase as "waiting for a refund". */
 export function expectRefund(db: Db, txnId: string, amount: number, due?: string, note?: string) {
   const t = db.txns.find((x) => x.id === txnId);
-  if (!t) throw new Error('Операция не найдена');
+  if (!t) throw new Error(tr('Операция не найдена'));
   const ch = new Change(db);
   ch.put('obligations', {
-    id: uid('ob-'), kind: 'refund', title: 'Возврат · ' + t.payee, counterparty: t.payee, amount: Math.abs(amount), settled: 0,
+    id: uid('ob-'), kind: 'refund', title: tr('Возврат · ') + t.payee, counterparty: t.payee, amount: Math.abs(amount), settled: 0,
     created: t.date, due, owner: t.owner, linkedTxn: t.id, settlements: [], status: 'open', note, auto: false,
   } satisfies Obligation);
-  return ch.commit('refund.expect', `ожидается возврат от «${t.payee}»`);
+  return ch.commit('refund.expect', tr('ожидается возврат от «{payee}»', { payee: t.payee }));
 }
 
 export function settleObligation(db: Db, obId: string, txnId: string) {
   const ch = new Change(db);
   const ob = ch.get<Obligation>('obligations', obId);
   const t = ch.get<Txn>('txns', txnId);
-  if (!ob || !t) throw new Error('Не найдено');
+  if (!ob || !t) throw new Error(tr('Не найдено'));
   const settled = ob.settled + t.amount;
   const done = ob.amount > 0 ? settled >= ob.amount : settled <= ob.amount;
   ch.put('obligations', { ...ob, settled, settlements: [...ob.settlements, t.id], status: done ? 'done' : 'open' });
@@ -346,10 +347,14 @@ export function settleObligation(db: Db, obId: string, txnId: string) {
     const orig = ch.get<Txn>('txns', ob.linkedTxn);
     ch.put('txns', { ...t, refundOf: ob.linkedTxn, category: orig?.category || t.category, owner: orig?.owner || t.owner, locked: { category: true, owner: true } });
   }
-  return ch.commit('obligation.settle', `«${ob.title}»: учтено ${Math.abs(t.amount) / 100} €`);
+  return ch.commit('obligation.settle', tr('«{title}»: учтено {1} €', { title: ob.title, '1': Math.abs(t.amount) / 100 }));
 }
 
 export function updateSettings(db: Db, patch: Partial<Settings>) {
+  if (patch.lang && patch.lang !== (db.settings.lang || 'ru')) {
+    relabelDefaults(db, db.settings.lang || 'ru', patch.lang);
+    setLang(patch.lang);
+  }
   db.settings = { ...db.settings, ...patch };
   db.updatedAt = nowIso();
 }

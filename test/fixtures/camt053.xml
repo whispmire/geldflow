@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+  <BkToCstmrStmt>
+    <GrpHdr><MsgId>TEST-053-1</MsgId><CreDtTm>2026-11-30T20:00:00</CreDtTm></GrpHdr>
+    <Stmt>
+      <Id>2026-11-30-1</Id>
+      <Acct><Id><IBAN>DE89370400440532013000</IBAN></Id><Ccy>EUR</Ccy></Acct>
+      <Bal><Tp><CdOrPrtry><Cd>PRCD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">1000.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-11-01</Dt></Dt></Bal>
+      <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2913.51</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-11-30</Dt></Dt></Bal>
+      <Ntry>
+        <Amt Ccy="EUR">2500.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-11-28</Dt></BookgDt><ValDt><Dt>2026-11-28</Dt></ValDt>
+        <AddtlNtryInf>LOHN / GEHALT</AddtlNtryInf>
+        <NtryDtls><TxDtls>
+          <Refs><EndToEndId>LOHN-2026-11</EndToEndId></Refs>
+          <RltdPties><Dbtr><Nm>Muster Arbeitgeber GmbH</Nm></Dbtr><DbtrAcct><Id><IBAN>DE02120300000000202051</IBAN></Id></DbtrAcct></RltdPties>
+          <RmtInf><Ustrd>Gehalt November 2026</Ustrd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">54.30</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-11-12</Dt></BookgDt><ValDt><Dt>2026-11-11</Dt></ValDt>
+        <AddtlNtryInf>KARTENZAHLUNG</AddtlNtryInf>
+        <NtryDtls><TxDtls>
+          <RltdPties><Cdtr><Nm>REWE Markt GmbH</Nm></Cdtr></RltdPties>
+          <RmtInf><Ustrd>2026-11-11T18:02 Debitk.15 2028-12</Ustrd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">13.99</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-11-15</Dt></BookgDt>
+        <AddtlNtryInf>FOLGELASTSCHRIFT</AddtlNtryInf>
+        <NtryDtls><TxDtls>
+          <Refs><EndToEndId>NF-889912</EndToEndId><MndtId>NFX-MANDATE-1</MndtId></Refs>
+          <RltdPties><Cdtr><Pty><Nm>Netflix International B.V.</Nm></Pty></Cdtr></RltdPties>
+          <RmtInf><Ustrd>Netflix Abo</Ustrd><Ustrd>Monat 11</Ustrd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">20.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-11-20</Dt></BookgDt>
+        <AddtlNtryInf>RUECKLASTSCHRIFT</AddtlNtryInf>
+        <NtryDtls><TxDtls><RltdPties><Dbtr><Nm>Fitnessstudio</Nm></Dbtr></RltdPties><RmtInf><Ustrd>Rueckgabe</Ustrd></RmtInf></TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">18.20</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-11-22</Dt></BookgDt>
+        <AddtlNtryInf>SAMMLER</AddtlNtryInf>
+        <NtryDtls>
+          <TxDtls><Amt Ccy="EUR">10.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><RltdPties><Cdtr><Nm>Stadtwerke</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Abschlag</Ustrd></RmtInf></TxDtls>
+          <TxDtls><Amt Ccy="EUR">8.20</Amt><CdtDbtInd>DBIT</CdtDbtInd><RltdPties><Cdtr><Nm>Telekom</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Rechnung</Ustrd></RmtInf></TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

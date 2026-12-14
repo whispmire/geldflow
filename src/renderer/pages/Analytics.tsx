@@ -2,11 +2,12 @@
 import { useMemo, useState } from 'react';
 import type { Db } from '../../shared/types';
 import { anomalies, monthStats, topPayees } from '../../shared/analytics';
-import { addMonths, dateDe, money, monthLabel, monthOf, monthRange, MONTHS_SHORT, todayISO } from '../../shared/util';
+import { addMonths, dateDe, money, monthLabel, monthOf, monthRange, monthShortNames, todayISO } from '../../shared/util';
 import { Icon } from '../components/Icon';
 import { BarChart, Donut } from '../components/Charts';
 import { OwnerSelect, PageHead, Seg, catOf } from '../components/ui';
 import { gf, run, useApp } from '../state';
+import { t as tr } from '../../shared/i18n';
 
 type Period = '3' | '6' | '12' | 'year' | 'prevyear' | 'all';
 
@@ -44,28 +45,28 @@ export function Analytics({ db }: { db: Db }) {
 
   return (
     <div className="page">
-      <PageHead title="Аналитика" sub={`${monthLabel(months[0])} — ${monthLabel(months[months.length - 1])}`}>
-        <OwnerSelect db={db} value={owner} onChange={setOwner} includeAll="Вся семья" />
-        <Seg value={period} onChange={setPeriod} options={[['3', '3 мес'], ['6', '6 мес'], ['12', '12 мес'], ['year', 'Этот год'], ['prevyear', 'Прошлый год'], ['all', 'Всё время']]} />
-        <button className="btn" onClick={() => run(gf().exportExcel(months[0], months[months.length - 1]), 'Отчёт Excel сохранён')}><Icon name="download" />Excel</button>
-        <button className="btn" onClick={() => run(gf().exportPdf(months[0], months[months.length - 1]), 'Отчёт PDF сохранён')}><Icon name="file" />PDF</button>
+      <PageHead title={tr('Аналитика')} sub={`${monthLabel(months[0])} — ${monthLabel(months[months.length - 1])}`}>
+        <OwnerSelect db={db} value={owner} onChange={setOwner} includeAll={tr('Вся семья')} />
+        <Seg value={period} onChange={setPeriod} options={[['3', tr('3 мес')], ['6', tr('6 мес')], ['12', tr('12 мес')], ['year', tr('Этот год')], ['prevyear', tr('Прошлый год')], ['all', tr('Всё время')]]} />
+        <button className="btn" onClick={() => run(gf().exportExcel(months[0], months[months.length - 1]), tr('Отчёт Excel сохранён'))}><Icon name="download" />Excel</button>
+        <button className="btn" onClick={() => run(gf().exportPdf(months[0], months[months.length - 1]), tr('Отчёт PDF сохранён'))}><Icon name="file" />PDF</button>
       </PageHead>
       <div className="kpis">
-        <div className="kpi"><div className="lbl">Доходы</div><div className="val money pos">{money(inc)}</div><div className="sub">≈ {money(Math.round(inc / n))} в месяц</div></div>
-        <div className="kpi"><div className="lbl">Расходы</div><div className="val money neg">{money(exp)}</div><div className="sub">{pExp ? `${exp > pExp ? '▲' : '▼'} ${Math.abs(Math.round((exp / pExp - 1) * 100))}% к предыдущему периоду` : `≈ ${money(Math.round(exp / n))} в месяц`}</div></div>
-        <div className="kpi"><div className="lbl">Сбережения</div><div className={'val money ' + (inc - exp >= 0 ? 'pos' : 'neg')}>{money(inc - exp, { sign: true })}</div><div className="sub">{inc ? Math.round(((inc - exp) / inc) * 100) + '% дохода' : ''}</div></div>
-        <div className="kpi"><div className="lbl">Обязательные / необязательные</div><div className="val">{exp ? Math.round((fixed / exp) * 100) : 0}% <span className="muted" style={{ fontSize: 14 }}>/ {exp ? Math.round((optional / exp) * 100) : 0}%</span></div><div className="sub money">{money(fixed)} / {money(optional)}</div></div>
+        <div className="kpi"><div className="lbl">{tr('Доходы')}</div><div className="val money pos">{money(inc)}</div><div className="sub">≈ {money(Math.round(inc / n))}{' '}{tr('в месяц')}</div></div>
+        <div className="kpi"><div className="lbl">{tr('Расходы')}</div><div className="val money neg">{money(exp)}</div><div className="sub">{pExp ? tr('{0} {1}% к предыдущему периоду', { '0': exp > pExp ? '▲' : '▼', '1': Math.abs(Math.round((exp / pExp - 1) * 100)) }) : tr('≈ {0} в месяц', { '0': money(Math.round(exp / n)) })}</div></div>
+        <div className="kpi"><div className="lbl">{tr('Сбережения')}</div><div className={'val money ' + (inc - exp >= 0 ? 'pos' : 'neg')}>{money(inc - exp, { sign: true })}</div><div className="sub">{inc ? Math.round(((inc - exp) / inc) * 100) + tr('% дохода') : ''}</div></div>
+        <div className="kpi"><div className="lbl">{tr('Обязательные / необязательные')}</div><div className="val">{exp ? Math.round((fixed / exp) * 100) : 0}% <span className="muted" style={{ fontSize: 14 }}>/ {exp ? Math.round((optional / exp) * 100) : 0}%</span></div><div className="sub money">{money(fixed)} / {money(optional)}</div></div>
       </div>
       <div className="cards" style={{ gridTemplateColumns: 'minmax(0,1.5fr) minmax(320px,1fr)' }}>
         <div className="card">
-          <h3>Доходы и расходы по месяцам<span className="aside legend"><span><i style={{ background: '#2fc79a' }} />доходы</span><span><i style={{ background: '#8b6cff' }} />расходы</span><span><i style={{ background: '#c9bfff' }} />год назад</span></span></h3>
-          <BarChart data={stats.map((s, i) => ({ ...s, yoy: yoy[i]?.expense || 0 }))} series={[{ key: 'income', label: 'Доходы', color: '#2fc79a' }, { key: 'expense', label: 'Расходы', color: '#8b6cff' }, { key: 'yoy', label: 'Расходы год назад', color: '#c9bfff' }]}
-            labelOf={(r) => MONTHS_SHORT[+r.month.slice(5) - 1] + (months.length > 12 ? ' ' + r.month.slice(2, 4) : '')} onPick={(r) => { useApp.setState({ month: r.month }); go('month'); }} height={240} />
+          <h3>{tr('Доходы и расходы по месяцам')}<span className="aside legend"><span><i style={{ background: '#2fc79a' }} />{tr('доходы')}</span><span><i style={{ background: '#8b6cff' }} />{tr('расходы')}</span><span><i style={{ background: '#c9bfff' }} />{tr('год назад')}</span></span></h3>
+          <BarChart data={stats.map((s, i) => ({ ...s, yoy: yoy[i]?.expense || 0 }))} series={[{ key: 'income', label: tr('Доходы'), color: '#2fc79a' }, { key: 'expense', label: tr('Расходы'), color: '#8b6cff' }, { key: 'yoy', label: tr('Расходы год назад'), color: '#c9bfff' }]}
+            labelOf={(r) => monthShortNames()[+r.month.slice(5) - 1] + (months.length > 12 ? ' ' + r.month.slice(2, 4) : '')} onPick={(r) => { useApp.setState({ month: r.month }); go('month'); }} height={240} />
         </div>
         <div className="card">
-          <h3>Структура расходов</h3>
+          <h3>{tr('Структура расходов')}</h3>
           <div className="row" style={{ alignItems: 'flex-start', gap: 16 }}>
-            <Donut items={cats.filter((x) => x.v > 0).map((x) => ({ id: x.c.id, label: x.c.name, value: x.v, color: x.c.color }))} center={<div><div className="small muted">Всего</div><b className="money">{money(exp)}</b></div>}
+            <Donut items={cats.filter((x) => x.v > 0).map((x) => ({ id: x.c.id, label: x.c.name, value: x.v, color: x.c.color }))} center={<div><div className="small muted">{tr('Всего')}</div><b className="money">{money(exp)}</b></div>}
               onPick={(id) => { setFilter({ category: id, month: 'all', q: '' }); go('transactions'); }} />
             <div className="grow list">
               {cats.slice(0, 8).map((x) => (
@@ -77,15 +78,15 @@ export function Analytics({ db }: { db: Db }) {
       </div>
       <div className="cards" style={{ gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr)', marginTop: 14 }}>
         <div className="card">
-          <h3>Категории: сравнение с предыдущим периодом</h3>
+          <h3>{tr('Категории: сравнение с предыдущим периодом')}</h3>
           <table className="table">
-            <thead><tr><th>Категория</th><th className="r">Сейчас</th><th className="r">В месяц</th><th className="r">Раньше</th><th className="r">Изменение</th></tr></thead>
+            <thead><tr><th>{tr('Категория')}</th><th className="r">{tr('Сейчас')}</th><th className="r">{tr('В месяц')}</th><th className="r">{tr('Раньше')}</th><th className="r">{tr('Изменение')}</th></tr></thead>
             <tbody>
               {cats.map((x) => {
                 const d = x.p ? (x.v / x.p - 1) * 100 : 0;
                 return (
                   <tr key={x.c.id} style={{ cursor: 'pointer' }} onClick={() => { setFilter({ category: x.c.id, month: 'all', q: '' }); go('transactions'); }}>
-                    <td><span className="row" style={{ gap: 8 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: x.c.color }} />{x.c.name}{x.c.optional && <span className="chip">необяз.</span>}</span></td>
+                    <td><span className="row" style={{ gap: 8 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: x.c.color }} />{x.c.name}{x.c.optional && <span className="chip">{tr('необяз.')}</span>}</span></td>
                     <td className="r money">{money(x.v)}</td>
                     <td className="r money muted">{money(Math.round(x.v / n))}</td>
                     <td className="r money muted">{money(x.p)}</td>
@@ -98,24 +99,24 @@ export function Analytics({ db }: { db: Db }) {
         </div>
         <div className="cards">
           <div className="card">
-            <h3>Где тратим больше всего</h3>
+            <h3>{tr('Где тратим больше всего')}</h3>
             {payees.map((p, i) => (
               <div className="li click" key={i} onClick={() => { setFilter({ q: p.name, month: 'all', category: '' }); go('transactions'); }}>
                 <span className="muted num" style={{ width: 18 }}>{i + 1}</span>
-                <div className="grow"><div className="t">{p.name}</div><div className="s">{p.count} покупок · в среднем {money(Math.round(p.total / p.count))}</div></div>
+                <div className="grow"><div className="t">{p.name}</div><div className="s">{p.count}{' '}{tr('покупок · в среднем')}{' '}{money(Math.round(p.total / p.count))}</div></div>
                 <span className="r money">{money(p.total)}</span>
               </div>
             ))}
           </div>
           {!owner && (
             <div className="card">
-              <h3>По людям</h3>
+              <h3>{tr('По людям')}</h3>
               {people.map(({ p, s }) => {
                 const e = s.reduce((a, x) => a + x.expense, 0), i = s.reduce((a, x) => a + x.income, 0);
                 return (
                   <div className="li" key={p.id}>
                     <span className="owner" style={{ background: p.color }}>{p.short}</span>
-                    <div className="grow"><div className="t">{p.name}</div><div className="s">доход {money(i)} · включая половину общих «пополам»</div></div>
+                    <div className="grow"><div className="t">{p.name}</div><div className="s">{tr('доход')}{' '}{money(i)}{' '}{tr('· включая половину общих «пополам»')}</div></div>
                     <b className="r money">{money(e)}</b>
                   </div>
                 );
@@ -125,8 +126,8 @@ export function Analytics({ db }: { db: Db }) {
         </div>
       </div>
       <div className="card" style={{ marginTop: 14 }}>
-        <h3><Icon name="zap" size={16} />Необычные расходы<span className="aside">{anom.length}</span></h3>
-        {anom.length === 0 && <div className="empty small">Ничего необычного за период</div>}
+        <h3><Icon name="zap" size={16} />{tr('Необычные расходы')}<span className="aside">{anom.length}</span></h3>
+        {anom.length === 0 && <div className="empty small">{tr('Ничего необычного за период')}</div>}
         {anom.map((a) => (
           <div className="li click" key={a.txn.id} onClick={() => useApp.setState({ editTxn: a.txn.id })}>
             <span className="cat-ico" style={{ background: 'rgba(214,137,16,.13)', color: 'var(--warn)' }}><Icon name="alert" /></span>

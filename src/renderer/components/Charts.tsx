@@ -1,6 +1,7 @@
 // Lightweight interactive SVG charts.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { money, moneyShort } from '../../shared/util';
+import { t as tr } from '../../shared/i18n';
 
 function useSize() {
   const ref = useRef<HTMLDivElement>(null);
@@ -111,8 +112,8 @@ export function LineChart({ points, height = 200, marks, extra }: { points: { x:
       {hover != null && (
         <div className="chart-tip" style={{ left: Math.min(w - 170, xs(hover) + 10), top: 4 }}>
           <b>{points[hover].label}</b>
-          {points[hover].a != null && <div>Факт: <b className="money">{money(points[hover].a!)}</b></div>}
-          {points[hover].f != null && points[hover].a == null && <div>Прогноз: <b className="money">{money(points[hover].f!)}</b></div>}
+          {points[hover].a != null && <div>{tr('Факт:')}{' '}<b className="money">{money(points[hover].a!)}</b></div>}
+          {points[hover].f != null && points[hover].a == null && <div>{tr('Прогноз:')}{' '}<b className="money">{money(points[hover].f!)}</b></div>}
         </div>
       )}
       {extra}
