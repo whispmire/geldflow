@@ -585,6 +585,46 @@
     io.observe(el);
   });
 
+  /* ---------- seamless page: shared sky colour, sections drift in and out ---------- */
+  (function seamless() {
+    const root = document.documentElement;
+    root.classList.add('flowing');
+    const sky = $('.sky'), secs = [...$$('main > section')];
+    const darkOnes = [$('.flow')].filter(Boolean);
+    // white → lavender → plum → night, so the middle of the change never turns grey
+    const STOPS = [[0, [255, 255, 255]], [0.35, [238, 226, 248]], [0.72, [72, 30, 98]], [1, [23, 7, 34]]];
+    const tint = (d) => { let i = 1; while (i < STOPS.length - 1 && d > STOPS[i][0]) i++; const [a0, c0] = STOPS[i - 1], [a1, c1] = STOPS[i], k = (d - a0) / (a1 - a0); return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(',')})`; };
+    const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+    let queued = false;
+    function frame() {
+      queued = false;
+      const vh = innerHeight;
+      // how dark the sky is: a dark section takes over as it fills the screen, gives back as it leaves
+      let d = 0;
+      for (const el of darkOnes) {
+        const r = el.getBoundingClientRect();
+        const enter = 1 - ss(vh * 0.25, vh * 0.7, r.top);
+        const leave = ss(vh * 0.45, vh * 0.85, r.bottom);
+        d = Math.max(d, Math.min(enter, leave));
+      }
+      sky.style.setProperty('--sky', tint(d));
+      if (reduced) return;
+      for (const el of secs) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -50 || r.top > vh + 50) continue;
+        const inK = 1 - ss(vh * 0.62, vh * 0.98, r.top);        // rising in from below
+        const outK = ss(vh * 0.02, vh * 0.4, r.bottom);           // drifting away above
+        const k = Math.min(inK, outK);
+        el.style.setProperty('--o', (0.15 + 0.85 * k).toFixed(3));
+        el.style.setProperty('--y', ((1 - inK) * 40 - (1 - outK) * 24).toFixed(1) + 'px');
+      }
+    }
+    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+    addEventListener('scroll', ask, { passive: true });
+    addEventListener('resize', ask);
+    frame();
+  })();
+
   /* ---------- calm scrolling: the wheel glides, anchor jumps ease in and out ---------- */
   (function calmScroll() {
     if (reduced) return;

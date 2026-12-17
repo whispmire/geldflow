@@ -313,3 +313,17 @@ details p{color:var(--muted);margin:0 0 18px}
   *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1;transform:none}
 }
+
+/* one shared sky: sections have no edges of their own, the page colour flows between them */
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--sky,#fff)}
+html.flowing body{background:transparent}
+html.flowing{background:#fff}
+html.flowing .flow{background:transparent}
+html.flowing .flow::before{content:"";position:absolute;inset:0;z-index:-1;background:url(assets/img/how-it-works.webp) center top/100% auto no-repeat;opacity:.5;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 34%,transparent 62%);mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 34%,transparent 62%)}
+html.flowing .flow{isolation:isolate}
+html.flowing .foot{position:relative}
+html.flowing .foot::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:160px;background:linear-gradient(180deg,rgba(23,7,34,0),var(--night));pointer-events:none}
+html.flowing .features{background:radial-gradient(900px 500px at 50% 50%,rgba(239,228,249,.7),transparent 70%)}
+html.flowing main>section{opacity:var(--o,1);translate:0 var(--y,0px);will-change:opacity,translate}
+
+html.flowing .hero{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 110px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 110px),transparent)}
