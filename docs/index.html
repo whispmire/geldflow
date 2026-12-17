@@ -35,21 +35,13 @@
       <a class="btn btn-sm" data-dl href="https://github.com/whispmire/geldflow/releases/latest" data-i="cta.short">Скачать</a>
     </div>
   </div>
+  <div class="progress" aria-hidden="true"><i></i></div>
 </header>
 
 <main>
 
 <section class="hero">
-  <svg class="hero-ribbons" viewBox="0 0 100 100" aria-hidden="true">
-    <defs>
-      <linearGradient id="h0" x1="0%" y1="100%" x2="100%" y2="70%"><stop offset="0%" stop-color="#541575"/><stop offset="52%" stop-color="#7922a3"/><stop offset="100%" stop-color="#b869e6"/></linearGradient>
-      <linearGradient id="h1" x1="0%" y1="100%" x2="95%" y2="35%"><stop offset="0%" stop-color="#aa62df"/><stop offset="52%" stop-color="#dab0ff"/><stop offset="100%" stop-color="#b16be6"/></linearGradient>
-      <linearGradient id="h2" x1="0%" y1="100%" x2="65%" y2="0%"><stop offset="0%" stop-color="#501171"/><stop offset="52%" stop-color="#8027ab"/><stop offset="100%" stop-color="#c478f1"/></linearGradient>
-    </defs>
-    <path class="r r0" fill="url(#h0)" d="M5 50 C3 23 22 5 50 5 H71 C82 5 86 3.3 90 3.3 C102 3.3 94 26 66 26 H50 C30 26 13 36 8 50 C7.4 52.3 5.2 52.3 5 50Z"/>
-    <path class="r r1" fill="url(#h1)" d="M9 76 C-2 60 11 30 50 30 H63 C76 30 82 28 88 26 C101 21.7 97 48 67 48 H50 C28 48 13 62 12.5 75 C12.4 78 10.5 78.2 9 76Z"/>
-    <path class="r r2" fill="url(#h2)" d="M34 61 C30 71 42 77 55 77 C65 77 72 74 72 70 C72 67.5 70 66.5 66 66.5 H59 C50 66.5 62 55 76 55 H84 C91 55 94 58 94 65 C94 83 80 97 54 97 H43 C25 97 14 91 14 79 C14 66 38.5 50 34 61Z"/>
-  </svg>
+  <canvas class="silk" aria-hidden="true"></canvas>
   <div class="wrap hero-in">
     <div class="hero-txt">
       <p class="kicker" data-i="hero.kicker">Семейный бюджет для Windows · бесплатно</p>
@@ -61,8 +53,11 @@
       </div>
       <p class="meta"><span data-i="hero.meta">Windows 10 и 11 · русский, Deutsch, English · открытый код</span> <span class="ver" data-ver></span></p>
     </div>
-    <figure class="hero-img">
-      <picture><source media="(max-width: 760px)" srcset="assets/img/hero-sm.webp"><img src="assets/img/hero.webp" alt="" width="1664" height="936" fetchpriority="high"></picture>
+    <figure class="hero-img" id="heroImg">
+      <div class="tilt"><picture><source media="(max-width: 760px)" srcset="assets/img/hero-sm.webp"><img src="assets/img/hero.webp" alt="" width="1664" height="936" fetchpriority="high"></picture><span class="glare"></span></div>
+      <div class="fchip c1" style="--d:1.6;--delay:.9s" aria-hidden="true"><span class="dot" style="--c:#3aa776"></span><span data-i="chip.1">Зарплата</span><b class="pos" data-money="2850" data-sign></b></div>
+      <div class="fchip c2" style="--d:2.4;--delay:1.15s" aria-hidden="true"><span class="dot" style="--c:#e07ab8"></span><span data-i="chip.2">PayPal → Sportshop</span><b data-money="-79.9"></b></div>
+      <div class="fchip c3" style="--d:1.1;--delay:1.4s" aria-hidden="true"><span class="dot" style="--c:#b869e6"></span><span data-i="chip.3">Остаток месяца</span><b data-money="1656.91"></b></div>
     </figure>
   </div>
 </section>
@@ -104,7 +99,10 @@
       <li data-i="cap.3">«PayPal» превращается в настоящий магазин</li>
       <li data-i="cap.4">Итог месяца готов</li>
     </ol>
-    <button type="button" class="replay" id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span data-i="flow.replay">Ещё раз</span></button>
+    <div class="flow-foot">
+      <button type="button" class="replay" id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg><span data-i="flow.replay">Ещё раз</span></button>
+      <p class="hint" data-i="flow.hint">Наведите на категорию — подсветятся её операции.</p>
+    </div>
   </div>
 </section>
 
@@ -137,6 +135,34 @@
   </div>
 </section>
 
+<section class="report" id="report">
+  <div class="wrap">
+    <div class="center reveal">
+      <p class="kicker" data-i="rep.kicker">Отчёт</p>
+      <h2 data-i="rep.title">Месяц как на ладони</h2>
+      <p class="lead mx" data-i="rep.sub">Наведите на сегмент или выберите месяц — так GeldFlow показывает, куда ушли деньги.</p>
+    </div>
+    <div class="rep-card reveal" id="rep">
+      <div class="rep-tabs" role="tablist" id="repTabs"></div>
+      <div class="rep-body">
+        <div class="donut">
+          <svg viewBox="0 0 200 200" id="donut" aria-hidden="true"></svg>
+          <div class="donut-c" aria-live="polite"><span id="dcLabel"></span><b id="dcValue"></b><small id="dcSub"></small></div>
+        </div>
+        <div class="rep-side">
+          <ul class="legend" id="legend"></ul>
+          <div class="kpis">
+            <div><span data-i="sum.in">Доход</span><b id="kIn"></b></div>
+            <div><span data-i="sum.out">Расходы</span><b id="kOut"></b></div>
+            <div><span data-i="sum.left">Остаток</span><b id="kLeft"></b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="hint center" data-i="rep.note">Пример с выдуманными цифрами.</p>
+  </div>
+</section>
+
 <section class="spot">
   <div class="wrap spot-in reveal">
     <figure><picture><source media="(max-width: 760px)" srcset="assets/img/merchant-sm.webp"><img src="assets/img/merchant.webp" alt="" width="1448" height="1086" loading="lazy"></picture></figure>
@@ -144,6 +170,13 @@
       <p class="kicker" data-i="pp.kicker">PayPal без загадок</p>
       <h2 data-i="pp.title">В банке написано «PayPal». GeldFlow знает, что это были кроссовки.</h2>
       <p class="lead" data-i="pp.p">Загрузите выписку PayPal — и каждое списание в банке получит настоящий магазин и категорию. Покупки «Später bezahlen» учитываются как долг, пока PayPal не спишет деньги, а возвраты сами находят исходную покупку.</p>
+      <div class="cmp" id="cmp">
+        <div class="cmp-layer cmp-bank"><div class="cmp-h" data-i="cmp.bank">Так видит банк</div><ul id="cmpBank"></ul></div>
+        <div class="cmp-layer cmp-gf"><div class="cmp-h" data-i="cmp.gf">Так видит GeldFlow</div><ul id="cmpGf"></ul></div>
+        <div class="cmp-handle" aria-hidden="true"><span></span></div>
+        <input type="range" min="0" max="100" step="0.1" value="8" id="cmpRange" data-ia="cmp.aria" aria-label="Сравнить: банк и GeldFlow">
+      </div>
+      <p class="hint" data-i="cmp.hint">Потяните разделитель ↔</p>
     </div>
   </div>
   <div class="wrap spot-in spot-rev reveal">

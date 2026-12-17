@@ -62,6 +62,13 @@
       'final.title': 'GeldFlow heute ausprobieren', 'final.p': 'Kostenlos. In einer Minute installiert, danach aktualisiert es sich selbst.',
       'foot.src': 'Quellcode auf GitHub', 'foot.lic': 'MIT-Lizenz', 'foot.nocookie': 'Diese Seite nutzt keine Cookies und kein Tracking',
       'foot.tm': 'Sparkasse und PayPal sind Marken ihrer Inhaber. GeldFlow ist mit ihnen nicht verbunden.',
+      'chip.1': 'Gehalt', 'chip.2': 'PayPal → Sportshop', 'chip.3': 'Übrig im Monat',
+      'flow.hint': 'Zeigen Sie auf eine Kategorie – ihre Buchungen leuchten auf.',
+      'rep.kicker': 'Bericht', 'rep.title': 'Der Monat auf einen Blick',
+      'rep.sub': 'Zeigen Sie auf ein Segment oder wählen Sie einen Monat – so zeigt GeldFlow, wohin das Geld ging.',
+      'rep.note': 'Beispiel mit erfundenen Zahlen.',
+      'cmp.bank': 'So sieht es die Bank', 'cmp.gf': 'So sieht es GeldFlow', 'cmp.hint': 'Ziehen Sie den Trenner ↔',
+      'cmp.aria': 'Bank und GeldFlow vergleichen',
     },
     en: {
       'nav.how': 'How it works', 'nav.features': 'Features', 'nav.privacy': 'Privacy', 'nav.faq': 'FAQ',
@@ -119,22 +126,35 @@
       'final.title': 'Try GeldFlow today', 'final.p': 'Free. Installs in a minute, then keeps itself up to date.',
       'foot.src': 'Source on GitHub', 'foot.lic': 'MIT license', 'foot.nocookie': 'This site uses no cookies or tracking',
       'foot.tm': 'Sparkasse and PayPal are trademarks of their owners. GeldFlow is not affiliated with them.',
+      'chip.1': 'Salary', 'chip.2': 'PayPal → Sportshop', 'chip.3': 'Left this month',
+      'flow.hint': 'Point at a category to light up its transactions.',
+      'rep.kicker': 'Report', 'rep.title': 'Your month at a glance',
+      'rep.sub': 'Point at a segment or pick a month – this is how GeldFlow shows where the money went.',
+      'rep.note': 'Example with made-up numbers.',
+      'cmp.bank': 'What the bank shows', 'cmp.gf': 'What GeldFlow shows', 'cmp.hint': 'Drag the divider ↔',
+      'cmp.aria': 'Compare bank and GeldFlow',
     },
   };
   const X = {
     ru: { title: 'GeldFlow — семейный бюджет для Windows', ver: 'версия', loc: 'ru-RU',
-      cats: { income: 'Доход', food: 'Продукты', home: 'Дом и счета', car: 'Транспорт', subs: 'Подписки', shop: 'Покупки' },
+      cats: { income: 'Доход', food: 'Продукты', home: 'Дом и счета', car: 'Транспорт', subs: 'Подписки', shop: 'Покупки', fun: 'Досуг' },
+      unk: 'Без категории', total: 'Потрачено', ofInc: (p) => p + ' дохода', ofSpent: (p) => p + ' расходов месяца',
       n: (k) => { const a = k % 10, b = k % 100; return k + ' ' + (a === 1 && b !== 11 ? 'операция' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'операции' : 'операций'); } },
     de: { title: 'GeldFlow – Haushaltsbuch für Windows', ver: 'Version', loc: 'de-DE',
-      cats: { income: 'Einnahmen', food: 'Lebensmittel', home: 'Wohnen', car: 'Mobilität', subs: 'Abos', shop: 'Einkäufe' },
+      cats: { income: 'Einnahmen', food: 'Lebensmittel', home: 'Wohnen', car: 'Mobilität', subs: 'Abos', shop: 'Einkäufe', fun: 'Freizeit' },
+      unk: 'Ohne Kategorie', total: 'Ausgegeben', ofInc: (p) => p + ' des Einkommens', ofSpent: (p) => p + ' der Monatsausgaben',
       n: (k) => k + (k === 1 ? ' Buchung' : ' Buchungen') },
     en: { title: 'GeldFlow – family budget for Windows', ver: 'version', loc: 'en-IE',
-      cats: { income: 'Income', food: 'Groceries', home: 'Home & bills', car: 'Transport', subs: 'Subscriptions', shop: 'Shopping' },
+      cats: { income: 'Income', food: 'Groceries', home: 'Home & bills', car: 'Transport', subs: 'Subscriptions', shop: 'Shopping', fun: 'Leisure' },
+      unk: 'Uncategorised', total: 'Spent', ofInc: (p) => p + ' of income', ofSpent: (p) => p + ' of the month’s spending',
       n: (k) => k + (k === 1 ? ' transaction' : ' transactions') },
   };
 
   T.ru = {};
   $$('[data-i]').forEach((el) => { T.ru[el.dataset.i] = el.innerHTML; });
+  $$('[data-ia]').forEach((el) => { T.ru[el.dataset.ia] = el.getAttribute('aria-label'); });
+  const onLang = [];
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   let lang = 'ru';
   const money = (v) => new Intl.NumberFormat(X[lang].loc, { style: 'currency', currency: 'EUR' }).format(v);
 
@@ -143,6 +163,11 @@
     document.documentElement.lang = lang;
     document.title = X[lang].title;
     $$('[data-i]').forEach((el) => { const v = T[lang][el.dataset.i]; if (v != null) el.innerHTML = v; });
+    $$('[data-ia]').forEach((el) => { const v = T[lang][el.dataset.ia]; if (v != null) el.setAttribute('aria-label', v); });
+    $$('[data-money]').forEach((el) => {
+      el.textContent = new Intl.NumberFormat(X[lang].loc, { style: 'currency', currency: 'EUR', signDisplay: el.hasAttribute('data-sign') ? 'exceptZero' : 'auto' }).format(+el.dataset.money);
+    });
+    onLang.forEach((f) => f());
     $$('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
     try { localStorage.setItem('gf-lang', lang); } catch (e) { /* private mode */ }
     renderVersion();
@@ -169,7 +194,7 @@
     car: 'M5 16h14v-4l-2-5H7l-2 5zM5 12h14M7.5 16v2M16.5 16v2', subs: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
     shop: 'M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0',
   };
-  const COLOR = { income: '#3aa776', food: '#b869e6', home: '#7922a3', car: '#9b5fd8', subs: '#c478f1', shop: '#d46fc4' };
+  const COLOR = { income: '#3aa776', food: '#b869e6', home: '#6a1d96', car: '#7c8cf0', subs: '#f2a65a', shop: '#e07ab8', fun: '#45b7c4' };
   const CATS = ['income', 'home', 'food', 'shop', 'car', 'subs'];
   const ROWS = [
     { d: '01.03.', n: 'Lohn / Gehalt', a: 2850, c: 'income' },
@@ -189,15 +214,15 @@
   const rowsEl = $('#rows');
   const binsEl = $('#bins');
   const caps = $$('#caps li');
-  let flowReady = false, runId = 0, visible = false, running = false;
+  let flowReady = false, runId = 0, visible = false, running = false, hold = false;
   const state = {};
 
   const esc = (s) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function build() {
-    rowsEl.innerHTML = ROWS.map((r, i) => `<li class="row" data-k="${i}"><span class="d">${r.d}</span><span class="n"><s>${r.pp ? esc(r.n) : ''}</s><b>${esc(r.n)}</b></span><span class="a ${r.a > 0 ? 'pos' : ''}">${money(r.a)}</span><span class="tag" style="background:${COLOR[r.c]}55">${X[lang].cats[r.c]}</span></li>`).join('');
-    binsEl.innerHTML = CATS.map((c) => `<li class="bin" data-c="${c}" style="--c:${COLOR[c]}"><span class="ic"><svg viewBox="0 0 24 24"><path d="${ICON[c]}"/></svg></span><span class="lbl"><b>${X[lang].cats[c]}</b><small>${X[lang].n(0)}</small></span><span class="sum">${money(0)}</span><span class="meter"><i></i></span></li>`).join('');
+    rowsEl.innerHTML = ROWS.map((r, i) => `<li class="row" data-k="${i}" data-c="${r.c}"><span class="d">${r.d}</span><span class="n"><s>${r.pp ? esc(r.n) : ''}</s><b>${esc(r.n)}</b></span><span class="a ${r.a > 0 ? 'pos' : ''}">${money(r.a)}</span><span class="tag" style="background:${COLOR[r.c]}55">${X[lang].cats[r.c]}</span></li>`).join('');
+    binsEl.innerHTML = CATS.map((c) => `<li class="bin" data-c="${c}" tabindex="0" style="--c:${COLOR[c]}"><span class="ic"><svg viewBox="0 0 24 24"><path d="${ICON[c]}"/></svg></span><span class="lbl"><b>${X[lang].cats[c]}</b><small>${X[lang].n(0)}</small></span><span class="sum">${money(0)}</span><span class="meter"><i></i></span></li>`).join('');
     CATS.forEach((c) => { state[c] = { n: 0, s: 0 }; });
     $('#summary').classList.remove('on');
     $('#barOut').style.width = '0';
@@ -304,6 +329,7 @@
     countUp($('#sLeft'), INCOME - SPENT, 1400);
     $('#barOut').style.width = Math.round((SPENT / INCOME) * 100) + '%';
     await sleep(5200);
+    while (hold && id === runId) await sleep(300);
     running = false;
     if (id === runId && visible) play();
   }
@@ -325,12 +351,261 @@
 
   function restart() { runId++; running = false; if (reduced) finalState(); else if (visible) play(); else build(); }
 
+  /* ---------- flow: point at a category ---------- */
+  function hl(c) {
+    $$('.row', rowsEl).forEach((r) => { const on = !c || r.dataset.c === c; r.classList.toggle('dim', !on); r.classList.toggle('hl', !!c && on); });
+    $$('.bin', binsEl).forEach((b) => { b.classList.toggle('sel', b.dataset.c === c); b.classList.toggle('dim', !!c && b.dataset.c !== c); });
+  }
+  binsEl.addEventListener('pointerover', (e) => { const b = e.target.closest('.bin'); if (b) hl(b.dataset.c); });
+  binsEl.addEventListener('focusin', (e) => { const b = e.target.closest('.bin'); if (b) { hold = true; hl(b.dataset.c); } });
+  binsEl.addEventListener('focusout', () => { hold = false; hl(null); });
+  rowsEl.addEventListener('pointerover', (e) => { const r = e.target.closest('.row'); if (r) hl(r.dataset.c); });
+  stage.addEventListener('pointerenter', () => { hold = true; });
+  stage.addEventListener('pointerleave', () => { hold = false; hl(null); });
+
+  /* ---------- hero: silk ribbons that follow the cursor ---------- */
+  function silk() {
+    const cv = $('.silk'); if (!cv || !cv.getContext) return;
+    const ctx = cv.getContext('2d'), hero = cv.parentElement;
+    let W = 0, H = 0, run = false;
+    const t0 = performance.now();
+    const m = { x: 0.6, y: 0.6, tx: 0.6, ty: 0.6, s: 0, ts: 0 };
+    const R = [
+      { y: 1.06, a: 0.07, f: 0.7, sp: 0.15, ph: 1, w: 0.22, c: ['#501171', '#c478f1'], al: 0.10 },
+      { y: 0.97, a: 0.05, f: 1.1, sp: 0.22, ph: 0, w: 0.16, c: ['#541575', '#b869e6'], al: 0.16 },
+      { y: 1.02, a: 0.06, f: 0.9, sp: 0.18, ph: 2, w: 0.12, c: ['#7922a3', '#dab0ff'], al: 0.15 },
+      { y: 0.9, a: 0.04, f: 1.4, sp: 0.27, ph: 4, w: 0.08, c: ['#aa62df', '#f0d9ff'], al: 0.2 },
+      { y: 0.84, a: 0.03, f: 1.8, sp: 0.31, ph: 3, w: 0.045, c: ['#b869e6', '#ffffff'], al: 0.28 },
+    ];
+    function size() {
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      W = hero.clientWidth; H = hero.clientHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function draw(t) {
+      m.x += (m.tx - m.x) * 0.06; m.y += (m.ty - m.y) * 0.06; m.s += (m.ts - m.s) * 0.04;
+      ctx.clearRect(0, 0, W, H);
+      const step = Math.max(12, W / 100), slope = W < 700 ? 0.35 : 0.62;
+      for (const r of R) {
+        const top = [], bot = [];
+        for (let x = -step; x <= W + step; x += step) {
+          const u = x / W;
+          let y = H * (r.y - slope * u) + Math.sin(u * r.f * 6.283 + t * r.sp + r.ph) * r.a * H + Math.sin(u * r.f * 4.1 - t * r.sp * 0.7 + r.ph * 1.3) * r.a * 0.5 * H;
+          const dx = u - m.x, g = Math.exp(-(dx * dx) / 0.034);
+          y += (m.y * H - y) * 0.3 * g * m.s;
+          const th = r.w * H * (0.16 + 0.84 * Math.abs(Math.cos(u * 3.2 + t * 0.35 + r.ph)));
+          top.push(x, y - th / 2); bot.push(x, y + th / 2);
+        }
+        const grad = ctx.createLinearGradient(0, H, W, 0);
+        grad.addColorStop(0, r.c[0]); grad.addColorStop(1, r.c[1]);
+        ctx.globalAlpha = r.al; ctx.fillStyle = grad; ctx.beginPath();
+        ctx.moveTo(top[0], top[1]);
+        for (let i = 2; i < top.length; i += 2) ctx.lineTo(top[i], top[i + 1]);
+        for (let i = bot.length - 2; i >= 0; i -= 2) ctx.lineTo(bot[i], bot[i + 1]);
+        ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = Math.min(1, r.al * 2.2); ctx.strokeStyle = r.c[1]; ctx.lineWidth = 1; ctx.beginPath();
+        ctx.moveTo(top[0], top[1]);
+        for (let i = 2; i < top.length; i += 2) ctx.lineTo(top[i], top[i + 1]);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    function loop(now) { draw((now - t0) / 1000); if (run) requestAnimationFrame(loop); }
+    function go(on) { if (reduced) return; if (on && !run) { run = true; requestAnimationFrame(loop); } else if (!on) run = false; }
+    size();
+    new ResizeObserver(() => { size(); if (!run) draw(8); }).observe(hero);
+    draw(8);
+    let inView = true;
+    new IntersectionObserver((es) => { inView = es[0].isIntersecting; go(inView && !document.hidden); }).observe(hero);
+    document.addEventListener('visibilitychange', () => go(inView && !document.hidden));
+    hero.addEventListener('pointermove', (e) => { const b = hero.getBoundingClientRect(); m.tx = (e.clientX - b.left) / W; m.ty = (e.clientY - b.top) / H; m.ts = 1; });
+    hero.addEventListener('pointerleave', () => { m.ts = 0; });
+  }
+
+  /* ---------- hero: picture tilts towards the cursor, chips float in depth ---------- */
+  function heroTilt() {
+    const fig = $('#heroImg'), hero = $('.hero');
+    if (!fig || reduced) return;
+    const wide = matchMedia('(min-width: 1001px)');
+    let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+    const clamp = (v) => Math.max(-0.7, Math.min(0.7, v));
+    function apply() {
+      const bx = wide.matches ? 2 : 0, by = wide.matches ? -5 : 0;
+      fig.style.setProperty('--rx', (bx - y * 9).toFixed(2) + 'deg');
+      fig.style.setProperty('--ry', (by + x * 11).toFixed(2) + 'deg');
+      fig.style.setProperty('--px', x.toFixed(3));
+      fig.style.setProperty('--py', y.toFixed(3));
+    }
+    function loop() {
+      x += (tx - x) * 0.1; y += (ty - y) * 0.1; apply();
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.002 ? requestAnimationFrame(loop) : 0;
+    }
+    const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    apply();
+    wide.addEventListener('change', apply);
+    if (!fine) return;
+    hero.addEventListener('pointermove', (e) => { const r = fig.getBoundingClientRect(); tx = clamp((e.clientX - r.left) / r.width - 0.5); ty = clamp((e.clientY - r.top) / r.height - 0.5); kick(); });
+    hero.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
+  }
+
+  /* ---------- hero title: words rise one by one ---------- */
+  function splitTitle() {
+    const h = $('.hero h1'); if (!h) return;
+    const words = h.textContent.trim().split(/ +/);
+    h.innerHTML = words.map((w, i) => `<span class="w${i === words.length - 1 ? ' g' : ''}" style="--i:${i}">${esc(w)}</span>`).join(' ');
+  }
+
+  /* ---------- cards: cursor light, gentle tilt; buttons: magnetic ---------- */
+  function cardsAndButtons() {
+    if (!fine || reduced) return;
+    $$('.step, .feat, .rep-card, .final-in').forEach((el) => {
+      const tilt = el.matches('.step, .feat');
+      el.classList.add('spot-fx');
+      el.addEventListener('pointermove', (e) => {
+        const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        el.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+        el.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+        if (tilt) el.style.transform = `perspective(900px) rotateX(${((0.5 - y) * 6).toFixed(2)}deg) rotateY(${((x - 0.5) * 8).toFixed(2)}deg) translateY(-4px)`;
+      });
+      el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+    });
+    $$('.btn:not(.btn-sm)').forEach((b) => {
+      b.addEventListener('pointermove', (e) => {
+        const r = b.getBoundingClientRect();
+        b.style.transform = `translate(${((e.clientX - r.left - r.width / 2) * 0.2).toFixed(1)}px,${((e.clientY - r.top - r.height / 2) * 0.32).toFixed(1)}px)`;
+      });
+      b.addEventListener('pointerleave', () => { b.style.transform = ''; });
+    });
+  }
+
+  /* ---------- feature icons draw themselves ---------- */
+  $$('.feat svg').forEach((svg) => { $$('path, circle', svg).forEach((p) => p.setAttribute('pathLength', '1')); svg.classList.add('draw'); });
+
+  /* ---------- report: donut by category, months to switch ---------- */
+  const RC = ['home', 'food', 'shop', 'car', 'subs', 'fun'];
+  const REP = [
+    { m: 0, inc: 2850, s: { home: 976, food: 412, shop: 188, car: 142, subs: 38, fun: 96 } },
+    { m: 1, inc: 2850, s: { home: 976, food: 378, shop: 64, car: 131, subs: 38, fun: 210 } },
+    { m: 2, inc: 3120, s: { home: 976, food: 436, shop: 245, car: 158, subs: 51, fun: 74 } },
+  ];
+  const CIRC = 2 * Math.PI * 80;
+  let repM = 2, repSel = null, repShown = reduced;
+  const pct = (v) => new Intl.NumberFormat(X[lang].loc, { style: 'percent', maximumFractionDigits: 0 }).format(v);
+  const total = (d) => RC.reduce((s, c) => s + d.s[c], 0);
+
+  function repBuild() {
+    const svg = $('#donut'); if (!svg) return false;
+    svg.innerHTML = '<g transform="rotate(-90 100 100)"><circle class="track" cx="100" cy="100" r="80"/>' +
+      RC.map((c) => `<circle class="seg" data-c="${c}" cx="100" cy="100" r="80" style="stroke:${COLOR[c]};stroke-dasharray:0 ${CIRC}"/>`).join('') + '</g>';
+    svg.addEventListener('pointerover', (e) => { const s = e.target.closest('.seg'); if (s) repPick(s.dataset.c); });
+    svg.addEventListener('pointerleave', () => repPick(null));
+    const lg = $('#legend');
+    lg.addEventListener('pointerover', (e) => { const b = e.target.closest('button'); if (b) repPick(b.dataset.c); });
+    lg.addEventListener('focusin', (e) => { const b = e.target.closest('button'); if (b) repPick(b.dataset.c); });
+    lg.addEventListener('pointerleave', () => repPick(null));
+    lg.addEventListener('focusout', () => repPick(null));
+    $('#repTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { repM = +b.dataset.m; repRender(); } });
+    new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); repShown = true; repArcs(); } }, { threshold: 0.3 }).observe($('#rep'));
+    onLang.push(repRender);
+    repRender();
+    return true;
+  }
+  function repArcs() {
+    const d = REP[repM], tot = total(d); let acc = 0;
+    RC.forEach((c) => {
+      const seg = $(`.seg[data-c="${c}"]`), len = repShown ? (d.s[c] / tot) * CIRC : 0;
+      seg.style.strokeDasharray = `${Math.max(0, len - 2.4).toFixed(2)} ${CIRC.toFixed(2)}`;
+      seg.style.strokeDashoffset = (-acc).toFixed(2);
+      acc += len;
+    });
+  }
+  function repCenter() {
+    const d = REP[repM], tot = total(d);
+    if (repSel) {
+      $('#dcLabel').textContent = X[lang].cats[repSel];
+      $('#dcValue').textContent = money(d.s[repSel]);
+      $('#dcSub').textContent = X[lang].ofSpent(pct(d.s[repSel] / tot));
+    } else {
+      $('#dcLabel').textContent = X[lang].total;
+      $('#dcValue').textContent = money(tot);
+      $('#dcSub').textContent = X[lang].ofInc(pct(tot / d.inc));
+    }
+  }
+  function repPick(c) {
+    repSel = c;
+    $$('.seg').forEach((s) => { s.classList.toggle('on', s.dataset.c === c); s.classList.toggle('off', !!c && s.dataset.c !== c); });
+    $$('#legend button').forEach((b) => { b.classList.toggle('on', b.dataset.c === c); b.classList.toggle('off', !!c && b.dataset.c !== c); });
+    repCenter();
+  }
+  function repRender() {
+    const fmt = new Intl.DateTimeFormat(X[lang].loc, { month: 'long' });
+    $('#repTabs').innerHTML = REP.map((r, i) => {
+      const n = fmt.format(new Date(2026, r.m, 15));
+      return `<button type="button" role="tab" aria-selected="${i === repM}" data-m="${i}">${n[0].toUpperCase() + n.slice(1)}</button>`;
+    }).join('');
+    const d = REP[repM], prev = REP[repM - 1], tot = total(d);
+    $('#legend').innerHTML = RC.map((c) => {
+      const v = d.s[c], ch = prev ? (v - prev.s[c]) / prev.s[c] : 0;
+      const dl = !prev || Math.abs(ch) < 0.005 ? '<i class="dl">—</i>' : `<i class="dl ${ch > 0 ? 'up' : 'down'}">${ch > 0 ? '▲' : '▼'} ${pct(Math.abs(ch))}</i>`;
+      return `<li><button type="button" data-c="${c}" style="--c:${COLOR[c]}"><span class="dot"></span><span class="nm">${X[lang].cats[c]}</span><span class="vl">${money(v)}</span>${dl}</button></li>`;
+    }).join('');
+    $('#kIn').textContent = money(d.inc); $('#kOut').textContent = money(tot); $('#kLeft').textContent = money(d.inc - tot);
+    repArcs(); repPick(repSel);
+  }
+
+  /* ---------- PayPal: bank view vs GeldFlow view ---------- */
+  const CMP = [
+    { d: '05.03.', a: -79.9, shop: 'Sportshop', item: 'Laufschuhe', c: 'shop', ref: '4471' },
+    { d: '12.03.', a: -23.5, shop: 'Lieferdienst', item: 'Pizza Margherita ×2', c: 'fun', ref: '8820' },
+    { d: '18.03.', a: -10.99, shop: 'Musik-Abo', item: 'Premium · Monat', c: 'subs', ref: '1093' },
+  ];
+  function cmpRender() {
+    $('#cmpBank').innerHTML = CMP.map((r) => `<li><span class="d">${r.d}</span><span class="n"><b>PayPal Europe S.à r.l.</b><small>Lastschrift · PP.${r.ref}.PP</small></span><span class="a">${money(r.a)}</span><span class="t q">${X[lang].unk}</span></li>`).join('');
+    $('#cmpGf').innerHTML = CMP.map((r) => `<li><span class="d">${r.d}</span><span class="n"><b>${esc(r.shop)}</b><small>${esc(r.item)}</small></span><span class="a">${money(r.a)}</span><span class="t" style="--c:${COLOR[r.c]}">${X[lang].cats[r.c]}</span></li>`).join('');
+  }
+  function cmpInit() {
+    const box = $('#cmp'); if (!box) return;
+    const rg = $('#cmpRange');
+    let touched = false;
+    const set = (v) => box.style.setProperty('--p', v + '%');
+    rg.addEventListener('input', () => { touched = true; set(rg.value); });
+    set(rg.value);
+    onLang.push(cmpRender); cmpRender();
+    if (reduced) return;
+    new IntersectionObserver((es, o) => {
+      if (!es[0].isIntersecting) return;
+      o.disconnect();
+      const k = [[0, 50], [0.3, 92], [0.75, 4], [1, 8]], t0 = performance.now();
+      (function step(now) {
+        if (touched) return;
+        const u = Math.min(1, (now - t0) / 3200);
+        let i = 0; while (i < k.length - 2 && u > k[i + 1][0]) i++;
+        const a = k[i], b = k[i + 1], q = (u - a[0]) / (b[0] - a[0]);
+        const e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+        const v = a[1] + (b[1] - a[1]) * e;
+        rg.value = v; set(v);
+        if (u < 1) requestAnimationFrame(step);
+      })(t0);
+    }, { threshold: 0.6 }).observe(box);
+  }
+
   /* ---------- boot ---------- */
   let saved = null;
   try { saved = localStorage.getItem('gf-lang'); } catch (e) { /* private mode */ }
   const nav = (navigator.language || 'ru').slice(0, 2).toLowerCase();
+  onLang.push(splitTitle);
+  cmpInit();
+  repBuild();
   setLang(saved || (nav === 'de' ? 'de' : nav === 'ru' || nav === 'uk' ? 'ru' : 'en'));
-  $$('.lang button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+  $$('.lang button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.lang === lang) return;
+    if (document.startViewTransition && !reduced) document.startViewTransition(() => setLang(b.dataset.lang));
+    else setLang(b.dataset.lang);
+  }));
+  silk();
+  heroTilt();
+  cardsAndButtons();
 
   flowReady = true;
   if (reduced) finalState(); else build();
@@ -346,7 +621,18 @@
   $$('.reveal').forEach((el) => io.observe(el));
 
   const head = $('.nav');
-  const onScroll = () => head.classList.toggle('scrolled', scrollY > 8);
+  const bar = $('.progress i');
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      head.classList.toggle('scrolled', scrollY > 8);
+      const h = document.documentElement.scrollHeight - innerHeight;
+      bar.style.transform = `scaleX(${h > 0 ? Math.min(1, scrollY / h) : 0})`;
+    });
+  };
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 })();
