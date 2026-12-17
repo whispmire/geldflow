@@ -1,0 +1,10 @@
+// Cloudflare Workers config for the website in docs/ (static files only).
+// The desktop app is not deployed here; Cloudflare runs `npx wrangler deploy`.
+{
+  "name": "geldflow",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./docs" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "geldflow.mirelight.studio", "custom_domain": true }]
+}
