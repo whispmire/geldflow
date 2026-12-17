@@ -62,7 +62,6 @@
       'final.title': 'GeldFlow heute ausprobieren', 'final.p': 'Kostenlos. In einer Minute installiert, danach aktualisiert es sich selbst.',
       'foot.src': 'Quellcode auf GitHub', 'foot.lic': 'MIT-Lizenz', 'foot.nocookie': 'Diese Seite nutzt keine Cookies und kein Tracking',
       'foot.tm': 'Sparkasse und PayPal sind Marken ihrer Inhaber. GeldFlow ist mit ihnen nicht verbunden.',
-      'sink.label': 'Einsortiert',
       'flow.hint': 'Zeigen Sie auf eine Kategorie – ihre Buchungen leuchten auf.',
       'rep.kicker': 'Bericht', 'rep.title': 'Der Monat auf einen Blick',
       'rep.sub': 'Zeigen Sie auf ein Segment oder wählen Sie einen Monat – so zeigt GeldFlow, wohin das Geld ging.',
@@ -126,7 +125,6 @@
       'final.title': 'Try GeldFlow today', 'final.p': 'Free. Installs in a minute, then keeps itself up to date.',
       'foot.src': 'Source on GitHub', 'foot.lic': 'MIT license', 'foot.nocookie': 'This site uses no cookies or tracking',
       'foot.tm': 'Sparkasse and PayPal are trademarks of their owners. GeldFlow is not affiliated with them.',
-      'sink.label': 'Sorted',
       'flow.hint': 'Point at a category to light up its transactions.',
       'rep.kicker': 'Report', 'rep.title': 'Your month at a glance',
       'rep.sub': 'Point at a segment or pick a month – this is how GeldFlow shows where the money went.',
@@ -363,59 +361,41 @@
   stage.addEventListener('pointerenter', () => { hold = true; });
   stage.addEventListener('pointerleave', () => { hold = false; hl(null); });
 
-  /* ---------- hero: silk ribbons carry transactions into GeldFlow ---------- */
-  function river() {
-    const cv = $('.silk'), hero = $('.hero'), fig = $('#heroImg'), sink = $('#sink');
-    if (!cv || !cv.getContext || !fig || !sink) return;
-    const ctx = cv.getContext('2d'), sinkN = $('#sinkN'), pop = $('#sinkPop'), logo = $('.sink-g', sink);
-    let W = 0, H = 0, stacked = false, run = false, last = 0, clock = 8;
-    const P = { x: 0, y: 0 };
-    const m = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, s: 0, ts: 0 };
-    // dy / dyS: the ribbon's lane below the text (desktop) or above the picture (stacked), in px
+  /* ---------- hero: silk ribbons that follow the cursor ---------- */
+  function silk() {
+    const cv = $('.silk'); if (!cv || !cv.getContext) return;
+    const ctx = cv.getContext('2d'), hero = cv.parentElement;
+    let W = 0, H = 0, run = false;
+    const t0 = performance.now();
+    const m = { x: 0.6, y: 0.6, tx: 0.6, ty: 0.6, s: 0, ts: 0 };
     const R = [
-      { dy: 20, dyS: 8, a: 0.05, f: 0.7, sp: 0.15, ph: 1, w: 0.2, c: ['#501171', '#c478f1'], al: 0.10 },
-      { dy: -6, dyS: -4, a: 0.04, f: 1.1, sp: 0.22, ph: 0, w: 0.14, c: ['#541575', '#b869e6'], al: 0.16 },
-      { dy: 10, dyS: 3, a: 0.05, f: 0.9, sp: 0.18, ph: 2, w: 0.11, c: ['#7922a3', '#dab0ff'], al: 0.15 },
-      { dy: -16, dyS: -9, a: 0.035, f: 1.4, sp: 0.27, ph: 4, w: 0.07, c: ['#aa62df', '#f0d9ff'], al: 0.2 },
-      { dy: 26, dyS: 12, a: 0.03, f: 1.8, sp: 0.31, ph: 3, w: 0.04, c: ['#b869e6', '#ffffff'], al: 0.28 },
+      { y: 1.06, a: 0.07, f: 0.7, sp: 0.15, ph: 1, w: 0.22, c: ['#501171', '#c478f1'], al: 0.10 },
+      { y: 0.97, a: 0.05, f: 1.1, sp: 0.22, ph: 0, w: 0.16, c: ['#541575', '#b869e6'], al: 0.16 },
+      { y: 1.02, a: 0.06, f: 0.9, sp: 0.18, ph: 2, w: 0.12, c: ['#7922a3', '#dab0ff'], al: 0.15 },
+      { y: 0.9, a: 0.04, f: 1.4, sp: 0.27, ph: 4, w: 0.08, c: ['#aa62df', '#f0d9ff'], al: 0.2 },
+      { y: 0.84, a: 0.03, f: 1.8, sp: 0.31, ph: 3, w: 0.045, c: ['#b869e6', '#ffffff'], al: 0.28 },
     ];
-    const LANES = [1, 2, 3];
-    function layout() {
+    function size() {
       const dpr = Math.min(2, devicePixelRatio || 1);
       W = hero.clientWidth; H = hero.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const hb = hero.getBoundingClientRect(), fb = fig.getBoundingClientRect();
-      stacked = W < 1001;
-      P.x = fb.left - hb.left + fb.width * (stacked ? 0.5 : 0.3);
-      P.y = stacked ? fb.top - hb.top + 2 : fb.bottom - hb.top;
-      sink.style.left = P.x + 'px'; sink.style.top = P.y + 'px';
-    }
-    // centre line of ribbon r at horizontal position u (0..1 of the width)
-    // ribbons run along a low lane, then rise into the sink
-    const ss = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
-    function cy(r, u, t, calm) {
-      const k = u / (P.x / W);
-      const e = stacked ? ss((k - 0.5) / 0.5) : ss((k - 0.66) / 0.34);
-      const y0 = stacked ? P.y - 34 + r.dyS : H - 54 + r.dy;
-      let y = y0 + (P.y - y0) * e;
-      y += (Math.sin(u * r.f * 6.283 + t * r.sp + r.ph) + 0.5 * Math.sin(u * r.f * 4.1 - t * r.sp * 0.7 + r.ph * 1.3)) * r.a * H * (1 - e) * (stacked ? 0.18 : 0.4);
-      if (!calm) { const dx = u - m.x; y += (m.y * H - y) * 0.18 * Math.exp(-(dx * dx) / 0.03) * m.s * (1 - e); }
-      return { y, e };
     }
     function draw(t) {
       m.x += (m.tx - m.x) * 0.06; m.y += (m.ty - m.y) * 0.06; m.s += (m.ts - m.s) * 0.04;
       ctx.clearRect(0, 0, W, H);
-      const step = Math.max(10, W / 110);
+      const step = Math.max(12, W / 100), slope = W < 700 ? 0.35 : 0.62;
       for (const r of R) {
         const top = [], bot = [];
-        for (let x = -step; ; x += step) {
-          const xx = Math.min(x, P.x), u = xx / W, { y, e } = cy(r, u, t);
-          const th = r.w * H * (stacked ? 0.4 : 0.6) * (0.16 + 0.84 * Math.abs(Math.cos(u * 3.2 + t * 0.35 + r.ph))) * (1 - 0.92 * e);
-          top.push(xx, y - th / 2); bot.push(xx, y + th / 2);
-          if (xx >= P.x) break;
+        for (let x = -step; x <= W + step; x += step) {
+          const u = x / W;
+          let y = H * (r.y - slope * u) + Math.sin(u * r.f * 6.283 + t * r.sp + r.ph) * r.a * H + Math.sin(u * r.f * 4.1 - t * r.sp * 0.7 + r.ph * 1.3) * r.a * 0.5 * H;
+          const dx = u - m.x, g = Math.exp(-(dx * dx) / 0.034);
+          y += (m.y * H - y) * 0.3 * g * m.s;
+          const th = r.w * H * (0.16 + 0.84 * Math.abs(Math.cos(u * 3.2 + t * 0.35 + r.ph)));
+          top.push(x, y - th / 2); bot.push(x, y + th / 2);
         }
-        const grad = ctx.createLinearGradient(0, H, P.x, P.y);
+        const grad = ctx.createLinearGradient(0, H, W, 0);
         grad.addColorStop(0, r.c[0]); grad.addColorStop(1, r.c[1]);
         ctx.globalAlpha = r.al; ctx.fillStyle = grad; ctx.beginPath();
         ctx.moveTo(top[0], top[1]);
@@ -429,60 +409,11 @@
       }
       ctx.globalAlpha = 1;
     }
-
-    /* transactions riding the ribbons */
-    const tags = [];
-    let nextAt = clock + 1.4, rowI = 0, count = 0;
-    const showCount = () => { sinkN.textContent = X[lang].n(count); };
-    function spawn() {
-      const k = rowI, row = ROWS[k];
-      const el = document.createElement('div');
-      el.className = 'rtag'; el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = `<i style="--c:${COLOR[row.c]}"></i><span>${esc(row.n)}</span><b class="${row.a > 0 ? 'pos' : ''}">${money(row.a)}</b>`;
-      hero.appendChild(el);
-      tags.push({ el, k, r: R[LANES[k % LANES.length]], age: 0, dur: stacked ? 3.4 : 5 });
-      rowI = (rowI + 1) % ROWS.length;
-      nextAt = clock + (stacked ? 1.9 : 1.1) + (rowI === 0 ? 2.6 : 0);
-    }
-    function absorb(k) {
-      const row = ROWS[k];
-      count = k === 0 ? 1 : count + 1;
-      showCount();
-      pop.textContent = row.pp ? X[lang].cats[row.c] + ' · ' + row.pp.split(' · ')[0] : X[lang].cats[row.c];
-      pop.style.setProperty('--c', COLOR[row.c]);
-      pop.animate([{ opacity: 0, transform: 'translateY(8px) scale(.8)' }, { opacity: 1, transform: 'none', offset: 0.18 }, { opacity: 1, transform: 'none', offset: 0.75 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 1300, easing: 'ease-out' });
-      logo.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'cubic-bezier(.3,1.6,.5,1)' });
-    }
-    function moveTags(dt) {
-      if (clock >= nextAt && tags.length < (stacked ? 2 : 4)) spawn();
-      const uP = P.x / W;
-      for (let i = tags.length - 1; i >= 0; i--) {
-        const g = tags[i];
-        g.age += dt;
-        const sN = Math.min(1, g.age / g.dur);
-        const u = -0.06 + (uP + 0.06) * (0.82 * sN + 0.18 * sN * sN);
-        const { y } = cy(g.r, u, clock, true);
-        const fadeIn = Math.min(1, sN / 0.1), out = sN < 0.82 ? 1 : 1 - (sN - 0.82) / 0.18;
-        g.el.style.opacity = (fadeIn * out).toFixed(3);
-        g.el.style.transform = `translate(${(u * W).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${(0.55 + 0.45 * out).toFixed(3)})`;
-        if (sN >= 1) { g.el.remove(); tags.splice(i, 1); absorb(g.k); }
-      }
-    }
-    function loop(now) {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
-      draw(clock); moveTags(dt);
-      if (run) requestAnimationFrame(loop);
-    }
-    function go(on) {
-      if (reduced) return;
-      if (on && !run) { run = true; last = performance.now(); requestAnimationFrame(loop); } else if (!on) run = false;
-    }
-    layout();
-    if (reduced) count = ROWS.length;
-    showCount(); onLang.push(showCount);
-    new ResizeObserver(() => { layout(); if (!run) draw(clock); }).observe(hero);
-    setTimeout(() => { layout(); if (!run) draw(clock); }, 1500); // the picture settles after its entrance animation
-    draw(clock);
+    function loop(now) { draw((now - t0) / 1000); if (run) requestAnimationFrame(loop); }
+    function go(on) { if (reduced) return; if (on && !run) { run = true; requestAnimationFrame(loop); } else if (!on) run = false; }
+    size();
+    new ResizeObserver(() => { size(); if (!run) draw(8); }).observe(hero);
+    draw(8);
     let inView = true;
     new IntersectionObserver((es) => { inView = es[0].isIntersecting; go(inView && !document.hidden); }).observe(hero);
     document.addEventListener('visibilitychange', () => go(inView && !document.hidden));
@@ -497,7 +428,7 @@
     h.innerHTML = words.map((w, i) => `<span class="w${i === words.length - 1 ? ' g' : ''}" style="--i:${i}">${esc(w)}</span>`).join(' ');
   }
 
-  /* ---------- cards: cursor light, gentle tilt; buttons: magnetic ---------- */
+  /* ---------- cards: cursor light, gentle tilt ---------- */
   function cardsAndButtons() {
     if (!fine || reduced) return;
     $$('.step, .feat, .rep-card, .final-in').forEach((el) => {
@@ -510,13 +441,6 @@
         if (tilt) el.style.transform = `perspective(900px) rotateX(${((0.5 - y) * 6).toFixed(2)}deg) rotateY(${((x - 0.5) * 8).toFixed(2)}deg) translateY(-4px)`;
       });
       el.addEventListener('pointerleave', () => { el.style.transform = ''; });
-    });
-    $$('.btn:not(.btn-sm)').forEach((b) => {
-      b.addEventListener('pointermove', (e) => {
-        const r = b.getBoundingClientRect();
-        b.style.transform = `translate(${((e.clientX - r.left - r.width / 2) * 0.2).toFixed(1)}px,${((e.clientY - r.top - r.height / 2) * 0.32).toFixed(1)}px)`;
-      });
-      b.addEventListener('pointerleave', () => { b.style.transform = ''; });
     });
   }
 
@@ -644,7 +568,7 @@
     if (document.startViewTransition && !reduced) document.startViewTransition(() => setLang(b.dataset.lang));
     else setLang(b.dataset.lang);
   }));
-  river();
+  silk();
   cardsAndButtons();
 
   flowReady = true;
