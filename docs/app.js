@@ -376,7 +376,7 @@
       { y: 0.84, a: 0.03, f: 1.8, sp: 0.31, ph: 3, w: 0.045, c: ['#b869e6', '#ffffff'], al: 0.28 },
     ];
     function size() {
-      const dpr = Math.min(2, devicePixelRatio || 1);
+      const dpr = 1; // soft ribbons need no retina pixels: a quarter of the memory on HiDPI screens
       W = hero.clientWidth; H = hero.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -408,6 +408,12 @@
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      // let the ribbons dissolve into the page at the bottom of the hero
+      ctx.globalCompositeOperation = 'destination-out';
+      const fade = ctx.createLinearGradient(0, H - 130, 0, H);
+      fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+      ctx.fillStyle = fade; ctx.fillRect(0, H - 130, W, 130);
+      ctx.globalCompositeOperation = 'source-over';
     }
     function loop(now) { draw((now - t0) / 1000); if (run) requestAnimationFrame(loop); }
     function go(on) { if (reduced) return; if (on && !run) { run = true; requestAnimationFrame(loop); } else if (!on) run = false; }
@@ -415,7 +421,7 @@
     new ResizeObserver(() => { size(); if (!run) draw(8); }).observe(hero);
     draw(8);
     let inView = true;
-    new IntersectionObserver((es) => { inView = es[0].isIntersecting; go(inView && !document.hidden); }).observe(hero);
+    new IntersectionObserver((es) => { inView = es[0].isIntersecting; hero.classList.toggle('live', inView); go(inView && !document.hidden); }).observe(hero);
     document.addEventListener('visibilitychange', () => go(inView && !document.hidden));
     hero.addEventListener('pointermove', (e) => { const b = hero.getBoundingClientRect(); m.tx = (e.clientX - b.left) / W; m.ty = (e.clientY - b.top) / H; m.ts = 1; });
     hero.addEventListener('pointerleave', () => { m.ts = 0; });
@@ -585,45 +591,8 @@
     io.observe(el);
   });
 
-  /* ---------- seamless page: shared sky colour, sections drift in and out ---------- */
-  (function seamless() {
-    const root = document.documentElement;
-    root.classList.add('flowing');
-    const sky = $('.sky'), secs = [...$$('main > section')];
-    const darkOnes = [$('.flow')].filter(Boolean);
-    // white → lavender → plum → night, so the middle of the change never turns grey
-    const STOPS = [[0, [255, 255, 255]], [0.35, [238, 226, 248]], [0.72, [72, 30, 98]], [1, [23, 7, 34]]];
-    const tint = (d) => { let i = 1; while (i < STOPS.length - 1 && d > STOPS[i][0]) i++; const [a0, c0] = STOPS[i - 1], [a1, c1] = STOPS[i], k = (d - a0) / (a1 - a0); return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(',')})`; };
-    const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
-    let queued = false;
-    function frame() {
-      queued = false;
-      const vh = innerHeight;
-      // how dark the sky is: a dark section takes over as it fills the screen, gives back as it leaves
-      let d = 0;
-      for (const el of darkOnes) {
-        const r = el.getBoundingClientRect();
-        const enter = 1 - ss(vh * 0.25, vh * 0.7, r.top);
-        const leave = ss(vh * 0.45, vh * 0.85, r.bottom);
-        d = Math.max(d, Math.min(enter, leave));
-      }
-      sky.style.setProperty('--sky', tint(d));
-      if (reduced) return;
-      for (const el of secs) {
-        const r = el.getBoundingClientRect();
-        if (r.bottom < -50 || r.top > vh + 50) continue;
-        const inK = 1 - ss(vh * 0.62, vh * 0.98, r.top);        // rising in from below
-        const outK = ss(vh * 0.02, vh * 0.4, r.bottom);           // drifting away above
-        const k = Math.min(inK, outK);
-        el.style.setProperty('--o', (0.15 + 0.85 * k).toFixed(3));
-        el.style.setProperty('--y', ((1 - inK) * 40 - (1 - outK) * 24).toFixed(1) + 'px');
-      }
-    }
-    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
-    addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', ask);
-    frame();
-  })();
+  // looping decorations only run while their section is on screen
+  $$('.flow').forEach((el) => new IntersectionObserver((es) => el.classList.toggle('live', es[0].isIntersecting)).observe(el));
 
   /* ---------- calm scrolling: the wheel glides, anchor jumps ease in and out ---------- */
   (function calmScroll() {
