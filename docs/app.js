@@ -432,15 +432,12 @@
   function cardsAndButtons() {
     if (!fine || reduced) return;
     $$('.step, .feat, .rep-card, .final-in').forEach((el) => {
-      const tilt = el.matches('.step, .feat');
       el.classList.add('spot-fx');
       el.addEventListener('pointermove', (e) => {
         const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
         el.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
         el.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-        if (tilt) el.style.transform = `perspective(900px) rotateX(${((0.5 - y) * 6).toFixed(2)}deg) rotateY(${((x - 0.5) * 8).toFixed(2)}deg) translateY(-4px)`;
       });
-      el.addEventListener('pointerleave', () => { el.style.transform = ''; });
     });
   }
 
@@ -582,7 +579,82 @@
   $('#replay').addEventListener('click', () => { if (reduced) finalState(); else play(); });
 
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('seen'); io.unobserve(e.target); } }), { threshold: 0, rootMargin: '0px 0px -6% 0px' });
-  $$('.reveal').forEach((el) => io.observe(el));
+  $$('.reveal').forEach((el) => {
+    const sib = [...el.parentElement.children].filter((c) => c.classList.contains('reveal'));
+    if (sib.length > 1) el.style.setProperty('--rd', Math.min(sib.indexOf(el), 5) * 110 + 'ms');
+    io.observe(el);
+  });
+
+  /* ---------- calm scrolling: the wheel glides, anchor jumps ease in and out ---------- */
+  (function calmScroll() {
+    if (reduced) return;
+    const root = document.documentElement;
+    const maxY = () => root.scrollHeight - innerHeight;
+    const clampY = (v) => Math.max(0, Math.min(maxY(), v));
+    let target = scrollY, cur = scrollY, gliding = false, tween = 0;
+    const stop = () => { gliding = false; cancelAnimationFrame(tween); tween = 0; root.style.scrollBehavior = ''; };
+    function glide() {
+      cur += (target - cur) * 0.085;
+      if (Math.abs(target - cur) < 0.5) { cur = target; scrollTo(0, cur); stop(); return; }
+      scrollTo(0, cur);
+      tween = requestAnimationFrame(glide);
+    }
+    if (fine) addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      for (let n = e.target; n && n !== document.body; n = n.parentElement) {
+        if (n.nodeType === 1 && n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY)) return;
+      }
+      e.preventDefault();
+      if (!gliding) { cur = scrollY; target = scrollY; gliding = true; root.style.scrollBehavior = 'auto'; tween = requestAnimationFrame(glide); }
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+      target = clampY(target + d);
+    }, { passive: false });
+    // keyboard, scrollbar or touch take over: follow them instead of fighting
+    ['keydown', 'pointerdown', 'touchstart'].forEach((t) => addEventListener(t, () => { if (gliding) stop(); }, { passive: true }));
+
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    function glideTo(y) {
+      stop();
+      const from = scrollY, to = clampY(y), dist = to - from;
+      if (Math.abs(dist) < 2) return;
+      const dur = Math.min(1600, 700 + Math.abs(dist) * 0.25), t0 = performance.now();
+      root.style.scrollBehavior = 'auto'; gliding = true;
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / dur);
+        scrollTo(0, from + dist * ease(k));
+        if (k < 1) tween = requestAnimationFrame(step); else stop();
+      };
+      tween = requestAnimationFrame(step);
+    }
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#"]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const id = a.getAttribute('href').slice(1);
+      const el = id ? document.getElementById(id) : null;
+      if (!el && id) return;
+      e.preventDefault();
+      const pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+      glideTo(el && !el.matches('.nav') ? el.getBoundingClientRect().top + scrollY - pad : 0);
+      if (id) history.pushState(null, '', '#' + id);
+    });
+  })();
+
+  /* ---------- FAQ: answers unfold instead of snapping open ---------- */
+  $$('details').forEach((d) => {
+    const sum = $('summary', d);
+    sum.addEventListener('click', (e) => {
+      if (reduced) return;
+      e.preventDefault();
+      if (d.dataset.busy) return;
+      d.dataset.busy = '1';
+      const closed = d.offsetHeight, opening = !d.open;
+      if (opening) d.open = true;
+      const open = opening ? d.scrollHeight : closed, shut = sum.offsetHeight;
+      const a = d.animate({ height: opening ? [closed + 'px', open + 'px'] : [closed + 'px', shut + 'px'] }, { duration: 520, easing: 'cubic-bezier(.22,.61,.36,1)' });
+      d.style.overflow = 'hidden';
+      a.onfinish = () => { if (!opening) d.open = false; d.style.overflow = ''; delete d.dataset.busy; };
+    });
+  });
 
   const head = $('.nav');
   const bar = $('.progress i');
