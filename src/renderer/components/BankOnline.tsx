@@ -5,7 +5,7 @@ import { money } from '../../shared/util';
 import { locale, t } from '../../shared/i18n';
 import { Icon } from './Icon';
 import { Field, Modal, Switch, ask } from './ui';
-import { gf, run, useApp } from '../state';
+import { gf, op, run, useApp } from '../state';
 
 const newId = () => 'f' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 
@@ -19,13 +19,7 @@ export function BankOnlineCard({ db }: { db: Db }) {
   return (
     <div className="card">
       <h3><Icon name="landmark" size={16} />{t('Банк онлайн')}<span className="aside">FinTS / HBCI</span></h3>
-      {available === false && (
-        <div className="tip info">
-          <div className="ic"><Icon name="info" /></div>
-          <div><b>{t('Прямое подключение к банку пока не активно')}</b>
-            <p>{t('Для FinTS программа должна быть зарегистрирована в Немецком банковском союзе (бесплатно). После регистрации операции будут загружаться из банка одной кнопкой. Пока скачивайте выписки файлом — подходят CSV, CAMT (XML/ZIP), MT940 и PDF.')}</p></div>
-        </div>
-      )}
+      {available === false && <FintsActivate />}
       {available && links.length === 0 && (
         <p className="muted small" style={{ marginTop: 0 }}>{t('Операции загружаются прямо из онлайн-банкинга: Sparkasse, Volksbank, Commerzbank, comdirect, Postbank, Deutsche Bank, ING и ещё более 2000 банков. Вход — логин и PIN онлайн-банкинга, подтверждение — pushTAN или TAN. PIN не сохраняется.')}</p>
       )}
@@ -266,5 +260,26 @@ function FetchModal({ link, onClose }: { link: BankLink; onClose: () => void }) 
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Shown until the program has a FinTS product registration number: what it is, where to get it, where to enter it. */
+function FintsActivate() {
+  const [id, setId] = useState('');
+  const ok = /^[0-9A-Za-z]{10,40}$/.test(id.trim());
+  return (
+    <div className="tip info">
+      <div className="ic"><Icon name="info" /></div>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <b>{t('Прямое подключение к банку пока не активно')}</b>
+        <p>{t('FinTS — стандарт немецких банков, через который программы сами забирают операции и остатки из онлайн-банкинга, без скачивания выписок. Банки пускают по FinTS только программы, зарегистрированные в Немецком банковском союзе. Регистрация бесплатная: форма отправляется по e-mail, номер приходит за 10–15 рабочих дней.')}</p>
+        <p>{t('Пока номера нет, скачивайте выписки файлом — подходят CSV, CAMT (XML/ZIP), MT940 и PDF.')}</p>
+        <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <input className="input sm" style={{ width: 260 }} placeholder={t('Номер регистрации FinTS')} value={id} onChange={(e) => setId(e.target.value)} spellCheck={false} />
+          <button className="btn sm primary" disabled={!ok} onClick={() => run(op('updateSettings', { fintsProductId: id.trim() }), t('Онлайн-банк включён'))}><Icon name="check" />{t('Включить')}</button>
+          <button className="btn sm ghost" onClick={() => gf().openUrl('https://www.fints.org/de/hersteller/produktregistrierung')}><Icon name="external" />{t('Как получить номер')}</button>
+        </div>
+      </div>
+    </div>
   );
 }

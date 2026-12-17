@@ -354,3 +354,9 @@ button.chip:hover { border-color: var(--line); }
 .onb-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
 .onb-summary > div { background: var(--bg-2); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 640px) { .onb-feats, .onb-summary { grid-template-columns: 1fr; } }
+
+/* report: the document fills the page and scrolls inside its own frame */
+.page.report-page { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 14px; }
+.report-bar { display: flex; gap: 8px; align-items: center; margin: -6px 0 12px; }
+.report-bar .grow { flex: 1; }
+.report-frame { flex: 1; min-height: 0; width: 100%; border: 1px solid var(--line); border-radius: 14px; background: #eceaf5; }

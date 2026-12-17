@@ -10,7 +10,7 @@ import { t as tr } from '../../shared/i18n';
 
 const PAGES: [Page, string, string][] = [
   ['month', 'Месяц', 'grid'], ['overview', 'Обзор', 'overview'], ['transactions', 'Операции', 'list'], ['import', 'Импорт выписок', 'upload'],
-  ['subscriptions', 'Подписки', 'repeat'], ['obligations', 'Возвраты и долги', 'handshake'], ['analytics', 'Аналитика', 'chart'],
+  ['subscriptions', 'Подписки', 'repeat'], ['obligations', 'Возвраты и долги', 'handshake'], ['analytics', 'Аналитика', 'chart'], ['report', 'Отчёт', 'file'],
   ['plans', 'Бюджеты и цели', 'target'], ['rules', 'Правила', 'wand'], ['history', 'История изменений', 'history'], ['settings', 'Настройки', 'settings'],
 ];
 

@@ -1,6 +1,6 @@
 {
   "name": "geldflow",
-  "version": "4.2.0",
+  "version": "4.3.0",
   "description": "GeldFlow — семейный бюджет",
   "main": "out/main/main.js",
   "scripts": {
@@ -89,7 +89,7 @@
       "verifyUpdateCodeSignature": false
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
       "allowElevation": false,
       "deleteAppDataOnUninstall": false,
@@ -99,7 +99,16 @@
       "runAfterFinish": true,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "uninstallDisplayName": "GeldFlow"
+      "uninstallDisplayName": "GeldFlow",
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh",
+      "installerLanguages": [
+        "ru_RU",
+        "de_DE",
+        "en_US"
+      ],
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": false
     },
     "publish": [
       {

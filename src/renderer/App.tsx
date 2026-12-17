@@ -14,6 +14,7 @@ import { ImportPage, handleResults } from './pages/Import';
 import { Subscriptions } from './pages/Subscriptions';
 import { Obligations } from './pages/Obligations';
 import { Analytics } from './pages/Analytics';
+import { Report } from './pages/Report';
 import { Plans } from './pages/Plans';
 import { Rules } from './pages/Rules';
 import { History } from './pages/History';
@@ -30,6 +31,7 @@ const NAV: [Page, string, string][] = [
   ['subscriptions', 'Подписки', 'repeat'],
   ['obligations', 'Возвраты и долги', 'handshake'],
   ['analytics', 'Аналитика', 'chart'],
+  ['report', 'Отчёт', 'file'],
   ['plans', 'Бюджеты и цели', 'target'],
 ];
 const NAV2: [Page, string, string][] = [
@@ -211,6 +213,7 @@ function PageView({ db, page }: { db: Db; page: Page }) {
     case 'subscriptions': return <Subscriptions db={db} />;
     case 'obligations': return <Obligations db={db} />;
     case 'analytics': return <Analytics db={db} />;
+    case 'report': return <Report db={db} />;
     case 'plans': return <Plans db={db} />;
     case 'rules': return <Rules db={db} />;
     case 'history': return <History db={db} />;

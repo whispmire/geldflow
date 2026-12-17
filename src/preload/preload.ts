@@ -45,6 +45,9 @@ const api = {
   setPin: (pin: string | null) => call('pin:set', pin),
   checkPin: (pin: string) => call('pin:check', pin),
   toggleFullscreen: () => call('window:fullscreen'),
+  isFullscreen: () => call('window:isFullscreen'),
+  reportHtml: (from: string, to: string) => call('report:html', from, to),
+  reportPrint: (from: string, to: string) => call('report:print', from, to),
   refreshTitlebar: () => call('window:titlebar'),
   vaultState: () => call('vault:state'),
   vaultUnlock: (password: string) => call('vault:unlock', password),
@@ -63,6 +66,7 @@ const api = {
   onUpdate: (cb: (s: any) => void) => on('update-status', cb),
   onImportResults: (cb: (r: any) => void) => on('import-results', cb),
   onNavigate: (cb: (page: string) => void) => on('navigate', cb),
+  onFullscreen: (cb: (on: boolean) => void) => on('fullscreen', cb),
 };
 
 contextBridge.exposeInMainWorld('gf', api);

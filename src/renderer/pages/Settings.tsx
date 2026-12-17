@@ -152,14 +152,14 @@ export function Settings({ db }: { db: Db }) {
           <Encryption />
           <details style={{ marginTop: 8 }}>
             <summary className="small" style={{ cursor: 'pointer' }}>{t('Банк онлайн (FinTS): номер регистрации программы')}</summary>
-            <Field label={t('Номер регистрации FinTS')} hint={t('Выдаётся Немецким банковским союзом (fints.org) бесплатно. Обычно уже встроен в программу — заполнять не нужно.')}>
+            <Field label={t('Номер регистрации FinTS')} hint={t('Выдаётся Немецким банковским союзом бесплатно, форма — на fints.org. Введите номер, когда он придёт, — онлайн-банк включится сразу.')}>
               <input className="input" defaultValue={s.fintsProductId || ''} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (s.fintsProductId || '')) set({ fintsProductId: v || undefined }); }} />
             </Field>
           </details>
         </Section>
 
         <Section icon="refresh" title={tr('Обновления')}>
-          <Row t={tr('Автоматические обновления')} s={tr('Загружаются в фоне и устанавливаются при перезапуске. Данные не затрагиваются, перед обновлением делается копия.')}><Switch on={s.autoUpdate} onChange={(v) => set({ autoUpdate: v })} /></Row>
+          <Row t={tr('Автоматические обновления')} s={tr('Новая версия загружается в фоне и ставится сама, пока GeldFlow свернут в трей (или при выходе). Скачивать установщик не нужно. Перед обновлением делается резервная копия.')}><Switch on={s.autoUpdate} onChange={(v) => set({ autoUpdate: v })} /></Row>
           <div className="row" style={{ marginTop: 6 }}>
             <span className="grow small text-2">{{ idle: tr('Версия ') + (info?.version || ''), checking: tr('Проверка…'), latest: tr('Установлена последняя версия ') + (info?.version || ''), downloading: tr('Загрузка {0}… {1}%', { '0': update.version || '', '1': update.progress ?? 0 }), ready: tr('Версия {version} готова к установке', { version: update.version }), error: tr('Не удалось проверить: ') + (update.error || ''), dev: tr('Режим разработки') }[update.status] || update.status}</span>
             {update.status === 'ready' ? <button className="btn primary sm" onClick={() => gf().installUpdate()}><Icon name="refresh" />{tr('Перезапустить и обновить')}</button> : <button className="btn sm" onClick={() => gf().checkUpdate()}>{tr('Проверить')}</button>}

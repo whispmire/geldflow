@@ -193,6 +193,8 @@ export function htmlReport(db: Db, from: MonthKey, to: MonthKey, dark = false): 
   .bar{height:7px;border-radius:4px;background:#ece8ff;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#8b6cff,#6d4aff);border-radius:4px}
   .chart{display:flex;gap:6px;height:120px;align-items:flex-end;padding:6px 0}.mcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%}.bars{flex:1;display:flex;gap:2px;align-items:flex-end;width:100%;justify-content:center}.bars i{width:40%;border-radius:3px 3px 0 0}.in{background:#2fc79a}.out{background:#8b6cff}.mcol span{font-size:9px;color:#6b7194}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.foot{margin-top:24px;color:#9aa0b8;font-size:9px;text-align:center}
+  .mcol{max-width:64px}.chart{justify-content:center}
+  @media screen{html{background:#eceaf5}body{max-width:1060px;margin:28px auto 40px;background:#fff;padding:34px 40px 26px;border-radius:16px;box-shadow:0 10px 40px rgba(40,30,90,.10)}}
   </style></head><body>
   <div class="hero"><div><h1><span class="logo"></span>GeldFlow</h1><div class="sub">${L('Отчёт семейного бюджета · {0} — {1}', { '0': V['0'], '1': V['1'] })}</div></div><div class="sub">${V['2']}</div></div>
   <div class="kpis"><div class="kpi"><span>${L('Начало')}</span><b>${V['3']}</b></div><div class="kpi"><span>${L('Доходы')}</span><b class="pos">${V['4']}</b></div><div class="kpi"><span>${L('Расходы')}</span><b class="neg">${V['5']}</b></div><div class="kpi"><span>${L('Накопления')}</span><b>${V['6']}</b></div><div class="kpi"><span>${L('Конец')}</span><b>${V['7']}</b></div></div>

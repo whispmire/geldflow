@@ -36,7 +36,14 @@ const TEST_HOME = process.env.GF_TEST_HOME;
 if (TEST_HOME) app.setPath('userData', path.join(TEST_HOME, 'AppData', 'GeldFlow'));
 const HOME = TEST_HOME || os.homedir();
 const isDev = !app.isPackaged && !!process.env.VITE_DEV_URL;
-const startHidden = process.argv.includes('--hidden');
+// After a background update the installer restarts GeldFlow with --updated; it returns to the tray
+// if it was there when the update was installed (marked by this file).
+const restartHiddenFile = () => path.join(app.getPath('userData'), 'restart-hidden');
+const restartHidden = (() => { try { fs.unlinkSync(restartHiddenFile()); return true; } catch { return false; } })();
+const startHidden = process.argv.includes('--hidden') || (process.argv.includes('--updated') && restartHidden);
+/** Page or action asked for on the command line: the report shortcut and the taskbar jump list. */
+const launchAction = (argv: string[]) => (argv.includes('--report') ? 'report' : argv.includes('--import') ? 'import' : null);
+const startAction = launchAction(process.argv);
 
 app.setAppUserModelId(APP_ID);
 if (!app.requestSingleInstanceLock()) {
@@ -133,13 +140,14 @@ function readHouseholdPack(): HouseholdPack | null {
 const stateFile = () => path.join(app.getPath('userData'), 'window.json');
 /** Interface language kept outside the database, so the password screen of an encrypted database speaks it too. */
 const uiFile = () => path.join(app.getPath('userData'), 'ui.json');
-function readUi(): { lang?: string } {
+function readUi(): { lang?: string; version?: string } {
   try { return JSON.parse(fs.readFileSync(uiFile(), 'utf8')); } catch { return {}; }
 }
 function writeUi() {
-  const lang = store.db?.settings.lang || 'ru';
-  if (readUi().lang === lang) return;
-  try { fs.writeFileSync(uiFile(), JSON.stringify({ lang })); } catch { /* ignore */ }
+  const next = { lang: store.db?.settings.lang || 'ru', version: app.getVersion() };
+  const cur = readUi();
+  if (cur.lang === next.lang && cur.version === next.version) return;
+  try { fs.writeFileSync(uiFile(), JSON.stringify(next)); } catch { /* ignore */ }
 }
 function loadBounds() {
   try {
@@ -171,6 +179,7 @@ async function selfShots(dir: string) {
     win?.webContents.invalidate(); await wait(150);
     fs.writeFileSync(path.join(dir, name + '.png'), (await win!.webContents.capturePage()).toPNG());
   };
+  if (startAction) { await shot('launch-' + startAction); log.info('self-launch', startAction, win?.isMaximized() ? 'maximized' : 'normal'); }
   // encrypted database: shoot the password screen, then unlock like a user (GF_SHOT_PASSWORD)
   if (!store.db) {
     await shot('vault');
@@ -211,7 +220,7 @@ async function selfShots(dir: string) {
     steps.push('finish:' + await click(tr('Открыть GeldFlow'))); await wait(1500);
     log.info('self-wizard', steps.join(' '), JSON.stringify({ people: store.db.people.map((p) => p.name), txns: store.db.txns.length, setup: store.db.setup, opening: store.db.opening }));
   }
-  const pages = ['month', 'overview', 'transactions', 'import', 'subscriptions', 'obligations', 'analytics', 'plans', 'rules', 'history', 'settings'];
+  const pages = ['month', 'overview', 'transactions', 'import', 'subscriptions', 'obligations', 'analytics', 'report', 'plans', 'rules', 'history', 'settings'];
   for (const theme of ['light', 'dark'] as const) {
     ops.updateSettings(store.db, { theme }); broadcast();
     for (const p of pages) {
@@ -221,6 +230,7 @@ async function selfShots(dir: string) {
       await wait(150);
       const img = await win!.webContents.capturePage();
       fs.writeFileSync(path.join(dir, `${theme}-${p}.png`), img.toPNG());
+      if (p === 'report') log.info('self-report', await win!.webContents.executeJavaScript(`(() => { const f = document.querySelector('.report-frame'); return f ? 'srcdoc=' + f.srcdoc.length + ' h=' + f.clientHeight + ' text=' + (f.contentDocument && f.contentDocument.body ? f.contentDocument.body.innerText.length : -1) : 'no frame'; })()`));
     }
   }
   if (process.env.GF_IMPORT && !store.db.imports.length) {
@@ -254,7 +264,11 @@ function createWindow() {
       webSecurity: true,
     },
   });
-  if (b?.max) win.maximize();
+  // maximize() also shows a window, so a start in the tray maximizes on the first show instead
+  if (!b || b.max || startAction === 'report') {
+    if (startHidden) win.once('show', () => win?.maximize());
+    else win.maximize();
+  }
   win.setMenu(null);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
@@ -281,6 +295,11 @@ function createWindow() {
       }
     }
   });
+  win.on('enter-full-screen', () => win?.webContents.send('fullscreen', true));
+  win.on('leave-full-screen', () => win?.webContents.send('fullscreen', false));
+  if (startAction) win.webContents.once('did-finish-load', () => setTimeout(() => runLaunchAction(startAction), 400));
+  // an update that is ready is installed once the window goes to the tray
+  win.on('hide', () => scheduleBackgroundInstall());
   win.on('resize', debounce(saveBounds, 600));
   win.on('move', debounce(saveBounds, 600));
 }
@@ -290,6 +309,22 @@ function showWindow() {
   if (win!.isMinimized()) win!.restore();
   win!.show();
   win!.focus();
+}
+
+function runLaunchAction(action: string | null) {
+  if (action === 'report') { showWindow(); win?.webContents.send('navigate', 'report'); }
+  else if (action === 'import') { showWindow(); if (store.db) void pickAndImport(); }
+}
+
+/** Taskbar / Start menu jump list: the report and an import one click away. */
+function applyJumpList() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try {
+    app.setUserTasks([
+      { program: process.execPath, arguments: '--report', iconPath: process.execPath, iconIndex: 0, title: tr('Отчёт'), description: tr('Открыть отчёт семейного бюджета') },
+      { program: process.execPath, arguments: '--import', iconPath: process.execPath, iconIndex: 0, title: tr('Импортировать выписку…'), description: tr('Загрузить выписку банка или PayPal') },
+    ]);
+  } catch (e) { log.warn('jump list', e); }
 }
 
 function applyTitleBar() {
@@ -305,6 +340,7 @@ function createTray() {
   tray.setToolTip('GeldFlow');
   const menu = Menu.buildFromTemplate([
     { label: tr('Открыть GeldFlow'), click: showWindow },
+    { label: tr('Отчёт'), click: () => runLaunchAction('report') },
     { label: tr('Импортировать выписку…'), click: async () => { showWindow(); await pickAndImport(); } },
     { label: tr('Открыть папку выписок'), click: () => { ensureInbox(); shell.openPath(store.db.settings.inboxFolder); } },
     { type: 'separator' },
@@ -517,8 +553,31 @@ function sendUpdate(s: typeof updateState) {
   win?.webContents.send('update-status', s);
 }
 
+/** Quits and runs the downloaded installer silently; GeldFlow starts again by itself. */
+function installUpdateNow(background: boolean) {
+  log.info('installing update', updateState.version || '', background ? '(in the background)' : '');
+  if (background) { try { fs.writeFileSync(restartHiddenFile(), '1'); } catch { /* ignore */ } }
+  quitting = true;
+  saveBounds();
+  try { if (store.db) store.flush(); } catch (e) { log.error(e); }
+  // GF_UPDATE_FEED test runs check the installed files and do not restart the app
+  autoUpdater.quitAndInstall(true, !process.env.GF_UPDATE_FEED);
+}
+
+/** A ready update is installed by itself while GeldFlow sits in the tray, so nobody has to download anything. */
+let bgInstallTimer: NodeJS.Timeout | null = null;
+function scheduleBackgroundInstall() {
+  if (updateState.status !== 'ready' || bgInstallTimer) return;
+  bgInstallTimer = setTimeout(() => {
+    bgInstallTimer = null;
+    if (updateState.status === 'ready' && !win?.isVisible() && !fintsBusy()) installUpdateNow(true);
+  }, 30e3);
+}
+
 function setupUpdater() {
   autoUpdater.logger = log;
+  const feed = process.env.GF_UPDATE_FEED;
+  if (feed && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(feed)) { autoUpdater.setFeedURL({ provider: 'generic', url: feed }); log.info('update feed (test)', feed); }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
@@ -530,7 +589,8 @@ function setupUpdater() {
     store.flush();
     store.backup('before-update');
     sendUpdate({ status: 'ready', version: i.version });
-    notify(tr('Доступна версия {version}', { version: i.version }), tr('Обновление загружено и будет установлено при следующем запуске. Можно перезапустить сейчас в настройках.'), 'good', `upd:${i.version}`, 'settings');
+    if (!win?.isVisible()) scheduleBackgroundInstall();
+    else notify(tr('Доступна версия {version}', { version: i.version }), tr('Обновление загружено. Оно установится само, когда GeldFlow будет свернут в трей, или нажмите «Перезапустить» в настройках.'), 'good', `upd:${i.version}`, 'settings');
   });
   autoUpdater.on('error', (e) => sendUpdate({ status: 'error', error: String(e?.message || e).slice(0, 300) }));
 }
@@ -608,6 +668,7 @@ const OPS: Record<string, OpFn> = {
 // The product registration number from the German banking industry (free, per program).
 const FINTS_PRODUCT_ID = process.env.GF_FINTS_PRODUCT_ID || '';
 const flows = new Map<string, Flow>();
+const fintsBusy = () => flows.size > 0;
 
 async function fintsDeps(): Promise<Deps> {
   return { lib: await loadLib(), productId: (store.db.settings.fintsProductId || FINTS_PRODUCT_ID).trim(), productVersion: app.getVersion().split('.').slice(0, 2).join('.') };
@@ -708,7 +769,7 @@ function registerIpc() {
     const lang = store.db.settings.lang;
     const r = fn(store.db, ...args);
     save();
-    if (store.db.settings.lang !== lang) { setLang(store.db.settings.lang); writeUi(); tray?.destroy(); tray = null; createTray(); }
+    if (store.db.settings.lang !== lang) { setLang(store.db.settings.lang); writeUi(); tray?.destroy(); tray = null; createTray(); applyJumpList(); }
     if (r && typeof r === 'object' && 'patches' in r) return { summary: r.summary };
     if (r && typeof r === 'object' && 'entry' in r) return { summary: r.entry?.summary, ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'entry' && k !== 'file')) };
     return null;
@@ -820,7 +881,7 @@ function registerIpc() {
   });
   handle('update:check', () => checkUpdates(true));
   handle('update:state', () => updateState);
-  handle('update:install', () => { quitting = true; store.flush(); autoUpdater.quitAndInstall(false, true); });
+  handle('update:install', () => installUpdateNow(false));
   handle('app:info', () => ({
     version: app.getVersion(), dataDir: app.getPath('userData'), backupDir: store.backupDir, inbox: ensureInbox(),
     migration: store.db.migration, platform: process.platform, packaged: app.isPackaged,
@@ -828,6 +889,16 @@ function registerIpc() {
   handle('pin:set', (pin: string | null) => { store.db.settings.pin = pin ? hashPin(pin) : undefined; save(); return true; });
   handle('pin:check', (pin: string) => !store.db.settings.pin || checkPin(pin, store.db.settings.pin));
   handle('window:fullscreen', () => { win?.setFullScreen(!win.isFullScreen()); return win?.isFullScreen(); });
+  handle('window:isFullscreen', () => !!win?.isFullScreen());
+  const monthArg = (m: unknown) => { if (typeof m !== 'string' || !/^\d{4}-\d{2}$/.test(m)) throw new Error('bad month'); return m; };
+  handle('report:html', (from: string, to: string) => htmlReport(store.db, monthArg(from), monthArg(to)));
+  handle('report:print', async (from: string, to: string) => {
+    const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+    try {
+      await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(htmlReport(store.db, monthArg(from), monthArg(to))));
+      await new Promise<void>((res, rej) => w.webContents.print({ printBackground: true }, (ok, reason) => (ok || /cancel/i.test(reason) ? res() : rej(new Error(reason)))));
+    } finally { w.destroy(); }
+  });
   handle('window:titlebar', () => applyTitleBar());
   // online banking
   handle('fints:lookup', (q: string) => fintsLookup(q));
@@ -875,7 +946,7 @@ function debounce<T extends (...a: any[]) => void>(fn: T, ms: number) {
   return (...a: Parameters<T>) => { if (t) clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 }
 
-app.on('second-instance', () => showWindow());
+app.on('second-instance', (_e, argv) => { const a = launchAction(argv); if (a) runLaunchAction(a); else showWindow(); });
 app.on('window-all-closed', () => { /* stay in tray */ if (!store?.db?.settings.closeToTray) app.quit(); });
 app.on('before-quit', () => { quitting = true; try { store?.flush(); } catch (e) { log.error(e); } });
 
@@ -894,7 +965,13 @@ function startServices() {
   if (servicesStarted) return;
   servicesStarted = true;
   setLang(store.db.settings.lang);
+  const prevVersion = readUi().version;
+  if (prevVersion && prevVersion !== app.getVersion()) {
+    log.info('updated', prevVersion, '→', app.getVersion());
+    notify(tr('GeldFlow обновлён до версии {version}', { version: app.getVersion() }), tr('Обновление установлено автоматически, данные на месте.'), 'good', `updated:${app.getVersion()}`);
+  }
   writeUi();
+  applyJumpList();
   // daily backup
   const last = store.listBackups()[0];
   if (!last || Date.now() - Date.parse(last.date) > 20 * 3600e3) store.backup('daily');

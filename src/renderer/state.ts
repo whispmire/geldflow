@@ -9,7 +9,7 @@ declare global {
 export const gf = () => window.gf;
 
 export type Page =
-  | 'month' | 'overview' | 'transactions' | 'import' | 'subscriptions' | 'obligations' | 'analytics' | 'plans' | 'rules' | 'history' | 'settings' | 'review';
+  | 'month' | 'overview' | 'transactions' | 'import' | 'subscriptions' | 'obligations' | 'analytics' | 'report' | 'plans' | 'rules' | 'history' | 'settings' | 'review';
 
 export interface Toast { id: number; text: string; kind?: 'err' | 'good'; undo?: boolean }
 
