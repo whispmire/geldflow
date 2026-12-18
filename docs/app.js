@@ -643,7 +643,8 @@
       if (!el && id) return;
       e.preventDefault();
       const pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
-      glideTo(el && !el.matches('.nav') ? el.getBoundingClientRect().top + scrollY - pad : 0);
+      const margin = el ? parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0;
+      glideTo(el && !el.matches('.nav') ? el.getBoundingClientRect().top + scrollY - pad - margin : 0);
       if (id) history.pushState(null, '', '#' + id);
     });
   })();
