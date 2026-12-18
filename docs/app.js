@@ -7,7 +7,7 @@
   /* ---------- texts (Russian lives in the HTML) ---------- */
   const T = {
     de: {
-      'nav.how': 'So funktioniert’s', 'nav.features': 'Funktionen', 'nav.privacy': 'Datenschutz', 'nav.faq': 'FAQ',
+      'skip': 'Zum Inhalt', 'nav.how': 'So funktioniert’s', 'nav.features': 'Funktionen', 'nav.privacy': 'Datenschutz', 'nav.faq': 'FAQ',
       'cta.short': 'Download', 'cta.download': 'Für Windows herunterladen',
       'hero.kicker': 'Haushaltsbuch für Windows · kostenlos',
       'hero.title': 'Das Geld der Familie – in&nbsp;einem ruhigen Fluss',
@@ -70,7 +70,7 @@
       'cmp.aria': 'Bank und GeldFlow vergleichen',
     },
     en: {
-      'nav.how': 'How it works', 'nav.features': 'Features', 'nav.privacy': 'Privacy', 'nav.faq': 'FAQ',
+      'skip': 'Skip to content', 'nav.how': 'How it works', 'nav.features': 'Features', 'nav.privacy': 'Privacy', 'nav.faq': 'FAQ',
       'cta.short': 'Download', 'cta.download': 'Download for Windows',
       'hero.kicker': 'Family budget for Windows · free',
       'hero.title': 'Your family’s money, in&nbsp;one calm flow',
@@ -410,9 +410,9 @@
       ctx.globalAlpha = 1;
       // let the ribbons dissolve into the page at the bottom of the hero
       ctx.globalCompositeOperation = 'destination-out';
-      const fade = ctx.createLinearGradient(0, H - 130, 0, H);
-      fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
-      ctx.fillStyle = fade; ctx.fillRect(0, H - 130, W, 130);
+      const F = Math.min(220, H * .4), fade = ctx.createLinearGradient(0, H - F, 0, H);
+      for (let i = 0; i <= 10; i++) { const t = i / 10; fade.addColorStop(t, 'rgba(0,0,0,' + (t * t * (3 - 2 * t)).toFixed(3) + ')'); }
+      ctx.fillStyle = fade; ctx.fillRect(0, H - F, W, F);
       ctx.globalCompositeOperation = 'source-over';
     }
     function loop(now) { draw((now - t0) / 1000); if (run) requestAnimationFrame(loop); }
